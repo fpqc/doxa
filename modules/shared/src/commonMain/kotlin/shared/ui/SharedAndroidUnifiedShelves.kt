@@ -101,128 +101,193 @@ fun <S, B> SharedAndroidUnifiedShelves(
     onSortOrderChange: ((SortOrder) -> Unit)? = null,
 ) {
     if (selectedShelf == null) {
-        if (visibleShelves.isEmpty()) {
-            Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                SharedEmptyState(
-                    icon = Icons.Default.Folder,
-                    title = noShelvesLabel,
-                    testTag = "UnifiedShelvesEmpty",
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier.fillMaxSize(),
-                contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(visibleShelves, key = shelfKey) { shelf ->
-                    UnifiedShelfCard(
-                        name = shelfName(shelf),
-                        countLabel = shelfBookCountLabel(shelf),
-                        onClick = { onShelfSelected(shelf) },
-                    )
-                }
-            }
-        }
+        ShelfDirectory(
+            visibleShelves, noShelvesLabel, shelfKey, shelfName, shelfBookCountLabel,
+            onShelfSelected, modifier,
+        )
     } else {
         Column(modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            ShelfControls(
+                useListView, onListViewChange, listViewDescription, gridViewDescription, selectedShelfActions,
+                breadcrumbContent, sortOrder, sortLabels, sortDescription, selectedSortDescription,
+                onSortOrderChange, selectedShelf,
+            )
+            ShelfContents(
+                selectedBooks, bookKey, bookCard, bookListItem, useListView,
+                widthClass, gridCells, density, childShelves, childKey,
+                childName, childBookCountLabel, onChildShelfSelected, foldersSectionLabel, filesSectionLabel,
+                emptyShelfLabel,
+            )
+        }
+    }
+}
+
+@Composable
+private fun <S> ShelfDirectory(
+    visibleShelves: List<S>,
+    noShelvesLabel: String,
+    shelfKey: (S) -> String,
+    shelfName: (S) -> String,
+    shelfBookCountLabel: @Composable (S) -> String,
+    onShelfSelected: (S) -> Unit,
+    modifier: Modifier,
+) {
+    if (visibleShelves.isEmpty()) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SharedEmptyState(
+                icon = Icons.Default.Folder,
+                title = noShelvesLabel,
+                testTag = "UnifiedShelvesEmpty",
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier.fillMaxSize(),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(visibleShelves, key = shelfKey) { shelf ->
+                UnifiedShelfCard(
+                    name = shelfName(shelf),
+                    countLabel = shelfBookCountLabel(shelf),
+                    onClick = { onShelfSelected(shelf) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun <S> ShelfControls(
+    useListView: Boolean,
+    onListViewChange: ((Boolean) -> Unit)?,
+    listViewDescription: String,
+    gridViewDescription: String,
+    selectedShelfActions: @Composable (S) -> Unit,
+    breadcrumbContent: @Composable () -> Unit,
+    sortOrder: SortOrder,
+    sortLabels: Map<SortOrder, String>,
+    sortDescription: String,
+    selectedSortDescription: String,
+    onSortOrderChange: ((SortOrder) -> Unit)?,
+    selectedShelf: S,
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) { breadcrumbContent() }
+        if (onSortOrderChange != null) {
+            SharedUnifiedShelfSortControl(
+                sortOrder = sortOrder,
+                labels = sortLabels,
+                sortDescription = sortDescription,
+                selectedDescription = selectedSortDescription,
+                onSortOrderChange = onSortOrderChange,
+            )
+        }
+        if (onListViewChange != null) {
+            IconButton(
+                onClick = { onListViewChange(!useListView) },
+                modifier = Modifier.testTag("ShelfLayoutToggle"),
             ) {
-                Box(Modifier.weight(1f)) { breadcrumbContent() }
-                if (onSortOrderChange != null) {
-                    SharedUnifiedShelfSortControl(
-                        sortOrder = sortOrder,
-                        labels = sortLabels,
-                        sortDescription = sortDescription,
-                        selectedDescription = selectedSortDescription,
-                        onSortOrderChange = onSortOrderChange,
-                    )
-                }
-                if (onListViewChange != null) {
-                    IconButton(
-                        onClick = { onListViewChange(!useListView) },
-                        modifier = Modifier.testTag("ShelfLayoutToggle"),
-                    ) {
-                        Icon(
-                            if (useListView) {
-                                Icons.AutoMirrored.Filled.LibraryBooks
-                            } else {
-                                Icons.Default.FormatListNumbered
-                            },
-                            contentDescription = if (useListView) gridViewDescription else listViewDescription,
+                Icon(
+                    if (useListView) {
+                        Icons.AutoMirrored.Filled.LibraryBooks
+                    } else {
+                        Icons.Default.FormatListNumbered
+                    },
+                    contentDescription = if (useListView) gridViewDescription else listViewDescription,
+                )
+            }
+        }
+        selectedShelfActions(selectedShelf)
+    }
+}
+
+@Composable
+private fun <S, B> ShelfContents(
+    selectedBooks: List<B>,
+    bookKey: (B) -> String,
+    bookCard: @Composable (B) -> Unit,
+    bookListItem: (@Composable (B) -> Unit)?,
+    useListView: Boolean,
+    widthClass: SharedAndroidHomeWidthClass,
+    gridCells: GridCells?,
+    density: SharedAndroidHomeDensity,
+    childShelves: List<S>,
+    childKey: (S) -> String,
+    childName: (S) -> String,
+    childBookCountLabel: @Composable (S) -> String,
+    onChildShelfSelected: (S) -> Unit,
+    foldersSectionLabel: String?,
+    filesSectionLabel: String?,
+    emptyShelfLabel: String,
+) {
+    if (childShelves.isEmpty() && selectedBooks.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            SharedEmptyState(
+                icon = Icons.Default.Folder,
+                title = emptyShelfLabel,
+                testTag = "UnifiedShelfEmpty",
+            )
+        }
+    } else {
+        val resolvedListItem = bookListItem.takeIf { useListView }
+        if (resolvedListItem != null) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(top = density.gridContentTopPadding, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (childShelves.isNotEmpty()) {
+                    if (foldersSectionLabel != null && selectedBooks.isNotEmpty()) {
+                        item { UnifiedShelfSectionLabel(foldersSectionLabel) }
+                    }
+                    items(childShelves, key = childKey) { child ->
+                        UnifiedShelfCard(
+                            name = childName(child),
+                            countLabel = childBookCountLabel(child),
+                            onClick = { onChildShelfSelected(child) },
                         )
                     }
                 }
-                selectedShelfActions(selectedShelf)
+                if (selectedBooks.isNotEmpty() && childShelves.isNotEmpty() && filesSectionLabel != null) {
+                    item { UnifiedShelfSectionLabel(filesSectionLabel) }
+                }
+                items(selectedBooks, key = bookKey) { book ->
+                    resolvedListItem(book)
+                }
             }
-            if (childShelves.isEmpty() && selectedBooks.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    SharedEmptyState(
-                        icon = Icons.Default.Folder,
-                        title = emptyShelfLabel,
-                        testTag = "UnifiedShelfEmpty",
-                    )
-                }
-            } else {
-                val resolvedListItem = bookListItem.takeIf { useListView }
-                if (resolvedListItem != null) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                        contentPadding = PaddingValues(top = density.gridContentTopPadding, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (childShelves.isNotEmpty()) {
-                            if (foldersSectionLabel != null && selectedBooks.isNotEmpty()) {
-                                item { UnifiedShelfSectionLabel(foldersSectionLabel) }
-                            }
-                            items(childShelves, key = childKey) { child ->
-                                UnifiedShelfCard(
-                                    name = childName(child),
-                                    countLabel = childBookCountLabel(child),
-                                    onClick = { onChildShelfSelected(child) },
-                                )
-                            }
-                        }
-                        if (selectedBooks.isNotEmpty() && childShelves.isNotEmpty() && filesSectionLabel != null) {
-                            item { UnifiedShelfSectionLabel(filesSectionLabel) }
-                        }
-                        items(selectedBooks, key = bookKey) { book ->
-                            resolvedListItem(book)
+        } else {
+            LazyVerticalGrid(
+                columns = gridCells ?: widthClass.bookGridCells(),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(top = density.gridContentTopPadding, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (childShelves.isNotEmpty()) {
+                    if (foldersSectionLabel != null && selectedBooks.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            UnifiedShelfSectionLabel(foldersSectionLabel)
                         }
                     }
-                } else {
-                    LazyVerticalGrid(
-                        columns = gridCells ?: widthClass.bookGridCells(),
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                        contentPadding = PaddingValues(top = density.gridContentTopPadding, bottom = 96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        if (childShelves.isNotEmpty()) {
-                            if (foldersSectionLabel != null && selectedBooks.isNotEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
-                                    UnifiedShelfSectionLabel(foldersSectionLabel)
-                                }
-                            }
-                            items(childShelves, key = childKey, span = { GridItemSpan(maxLineSpan) }) { child ->
-                                UnifiedShelfCard(
-                                    name = childName(child),
-                                    countLabel = childBookCountLabel(child),
-                                    onClick = { onChildShelfSelected(child) },
-                                )
-                            }
-                        }
-                        if (selectedBooks.isNotEmpty() && childShelves.isNotEmpty() && filesSectionLabel != null) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                UnifiedShelfSectionLabel(filesSectionLabel)
-                            }
-                        }
-                        items(selectedBooks, key = bookKey) { bookCard(it) }
+                    items(childShelves, key = childKey, span = { GridItemSpan(maxLineSpan) }) { child ->
+                        UnifiedShelfCard(
+                            name = childName(child),
+                            countLabel = childBookCountLabel(child),
+                            onClick = { onChildShelfSelected(child) },
+                        )
                     }
                 }
+                if (selectedBooks.isNotEmpty() && childShelves.isNotEmpty() && filesSectionLabel != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        UnifiedShelfSectionLabel(filesSectionLabel)
+                    }
+                }
+                items(selectedBooks, key = bookKey) { bookCard(it) }
             }
         }
     }

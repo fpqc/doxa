@@ -120,105 +120,147 @@ fun SharedAndroidHomeRecentCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(0.74f)) {
-                val compact = maxWidth < 128.dp
-                val badgePadding = if (compact) 5.dp else 8.dp
-                cover(Modifier.fillMaxSize())
-                if (hasCustomCover) {
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.15f),
-                                0.3f to Color.Transparent,
-                                0.6f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.5f),
-                            )
-                        )
-                    )
-                }
-                if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopStart).padding(10.dp))
-                if (!isAvailable) {
-                    Box(
-                        // 0.35 rather than 0.5: the cover still has to be recognisable, because
-                        // "not on this device" is a state to understand, not a blank tile.
-                        Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isDownloading) {
-                            // The morphing shape changes silhouette, so it needs a disc behind it
-                            // to stay legible over an arbitrary cover.
-                            Box(
-                                Modifier
-                                    .size(56.dp)
-                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                SharedLoadingIndicator(Modifier.size(36.dp), color = Color.White)
-                            }
-                        } else Icon(Icons.Default.Info, unavailableDescription, Modifier.size(48.dp), tint = Color.White)
-                    }
-                }
-                // A check that grows into the corner opposite the status badges, so selecting a
-                // book never paints over the cover it is identifying.
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = selected,
-                    enter = scaleIn(
-                        animationSpec = tween(SharedMotion.DurationShort4, easing = SharedMotion.EmphasizedDecelerate),
-                        initialScale = 0.6f,
-                    ),
-                    exit = scaleOut(
-                        animationSpec = tween(SharedMotion.DurationShort2, easing = SharedMotion.StandardAccelerate),
-                    ),
-                    modifier = Modifier.align(Alignment.TopEnd),
-                ) {
-                    Icon(
-                        Icons.Default.Check,
-                        selectedDescription,
-                        Modifier
-                            .padding(if (compact) 5.dp else 8.dp)
-                            .size(26.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                            .padding(4.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(badgePadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    progressPercent?.let { SharedAndroidHomeProgressBadge(it, compact) }
-                    Spacer(Modifier.weight(1f))
-                    fileTypeBadge(compact)
-                }
-            }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(if (selected) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    minLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    author,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    minLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            RecentCover(
+                progressPercent, isAvailable, isDownloading, hasCustomCover, showStatusBadges,
+                unavailableDescription, selectedDescription, cover, statusBadges, fileTypeBadge,
+                selected,
+            )
+            RecentTitle(title, author, selected)
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.RecentAvailability(
+    isAvailable: Boolean,
+    isDownloading: Boolean,
+    unavailableDescription: String,
+) {
+    if (!isAvailable) {
+        Box(
+            // 0.35 rather than 0.5: the cover still has to be recognisable, because
+            // "not on this device" is a state to understand, not a blank tile.
+            Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isDownloading) {
+                // The morphing shape changes silhouette, so it needs a disc behind it
+                // to stay legible over an arbitrary cover.
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SharedLoadingIndicator(Modifier.size(36.dp), color = Color.White)
+                }
+            } else Icon(Icons.Default.Info, unavailableDescription, Modifier.size(48.dp), tint = Color.White)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentCover(
+    progressPercent: Int?,
+    isAvailable: Boolean,
+    isDownloading: Boolean,
+    hasCustomCover: Boolean,
+    showStatusBadges: Boolean,
+    unavailableDescription: String,
+    selectedDescription: String,
+    cover: @Composable (Modifier) -> Unit,
+    statusBadges: @Composable (Modifier) -> Unit,
+    fileTypeBadge: @Composable (compact: Boolean) -> Unit,
+    selected: Boolean,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(0.74f)) {
+        val compact = maxWidth < 128.dp
+        val badgePadding = if (compact) 5.dp else 8.dp
+        cover(Modifier.fillMaxSize())
+        if (hasCustomCover) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.15f),
+                        0.3f to Color.Transparent,
+                        0.6f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.5f),
+                    )
+                )
+            )
+        }
+        if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopStart).padding(10.dp))
+        RecentAvailability(isAvailable, isDownloading, unavailableDescription)
+        // A check that grows into the corner opposite the status badges, so selecting a
+        // book never paints over the cover it is identifying.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = scaleIn(
+                animationSpec = tween(SharedMotion.DurationShort4, easing = SharedMotion.EmphasizedDecelerate),
+                initialScale = 0.6f,
+            ),
+            exit = scaleOut(
+                animationSpec = tween(SharedMotion.DurationShort2, easing = SharedMotion.StandardAccelerate),
+            ),
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
+            Icon(
+                Icons.Default.Check,
+                selectedDescription,
+                Modifier
+                    .padding(if (compact) 5.dp else 8.dp)
+                    .size(26.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .padding(4.dp),
+                tint = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(badgePadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            progressPercent?.let { SharedAndroidHomeProgressBadge(it, compact) }
+            Spacer(Modifier.weight(1f))
+            fileTypeBadge(compact)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentTitle(
+    title: String,
+    author: String,
+    selected: Boolean,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            author,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            minLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

@@ -117,56 +117,20 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     // Expansion lives here so the row composable stays stateless and the host
     // only supplies layout.
     val expandedBooks = remember { mutableStateMapOf<String, Boolean>() }
-    val contentResultsById = remember(contentSearchResults) {
-        contentSearchResults.associateBy { it.bookId }
-    }
     Column(modifier.fillMaxSize().padding(horizontal = SharedSpacing.Lg)) {
         continueReading?.let { continueCard(it, Modifier.padding(top = density.continueCardTopGap)) }
         if (filterStrip != null) {
             filterStrip()
         } else {
-            // Hierarchy is carried by one header row: what this section is, how it is ordered, and the
-            // two view controls. The status filters get their own row underneath, which is also what
-            // lets the chip row fit on a 360dp phone now that sort no longer competes for its width.
-            SharedHomeSectionHeader(
-                title = sectionTitle,
-                sortLabel = sortLabel,
-                advancedFilterCount = advancedFilterCount,
-                useListView = useListView,
-                contentSearchActive = contentSearchActive,
-                strings = strings,
-                onControls = onControls,
-                onAdvancedFilters = onAdvancedFilters,
-                onListViewChange = onListViewChange,
-                layoutPicker = layoutPicker,
-                modifier = Modifier.padding(top = density.filterRowTopGap),
+            HomeFilters(
+                filter, sortLabel, advancedFilterCount, useListView, strings,
+                onFilterChange, onControls, onAdvancedFilters, onListViewChange, density,
+                contentSearchActive, sectionTitle, layoutPicker,
             )
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Sm),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(
-                    start = SharedSpacing.Xxs,
-                    end = SharedSpacing.Xxs,
-                    top = SharedSpacing.Xs,
-                ),
-            ) {
-                items(MobileUnifiedLibraryFilter.entries) { option ->
-                    FilterChip(
-                        selected = filter == option,
-                        onClick = { onFilterChange(option) },
-                        label = { Text(strings.filterLabels.getValue(option)) },
-                    )
-                }
-            }
         }
         when {
             isLoading && books.isEmpty() -> {
-                Surface(
-                    Modifier.weight(1f).padding(top = density.gridCardTopGap),
-                    shape = sharedContentSheetShape(),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
+                HomeBookSurface(density) {
                     SharedHomeGridSkeleton(
                         gridCells = resolvedGridCells,
                         contentTopPadding = density.gridContentTopPadding,
@@ -188,89 +152,186 @@ fun <T> SharedAndroidUnifiedLibraryHome(
             }
 
             contentSearchActive -> {
-                Surface(
-                    Modifier.weight(1f).padding(top = density.gridCardTopGap),
-                    shape = sharedContentSheetShape(),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    LazyColumn(
-                        state = resultState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            SharedSpacing.Md,
-                            density.gridContentTopPadding,
-                            SharedSpacing.Md,
-                            SharedGridBottomClearance,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(SharedSpacing.Md),
-                    ) {
-                        // Iterate the merged book list, not the content results: books matching
-                        // metadata only must still appear, just without the matched-text body.
-                        items(books, key = itemKey) { book ->
-                            val result = contentResultsById[itemKey(book)]
-                            if (result != null) {
-                                val expanded = expandedBooks[result.bookId] == true
-                                contentResultRow(
-                                    book,
-                                    result,
-                                    expanded,
-                                    { expandedBooks[result.bookId] = !expanded },
-                                )
-                            } else {
-                                bookListItem(book)
-                            }
-                        }
-                        searchFooter?.let { footer -> item { footer() } }
-                    }
-                }
+                HomeSearchResults(
+                    books, itemKey, bookListItem, density, contentResultRow,
+                    resultState, searchFooter, expandedBooks, contentSearchResults,
+                )
             }
 
             else -> {
-                Surface(
-                    Modifier.weight(1f).padding(top = density.gridCardTopGap),
-                    shape = sharedContentSheetShape(),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    if (useListView) {
-                        val spacing = if (compactRows) 0.dp else SharedSpacing.Md
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                spacing,
-                                density.gridContentTopPadding,
-                                spacing,
-                                SharedGridBottomClearance,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(spacing),
-                        ) {
-                            items(books, key = itemKey) { bookListItem(it) }
-                            searchFooter?.let { footer -> item { footer() } }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = resolvedGridCells,
-                            state = gridState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                SharedSpacing.Md,
-                                density.gridContentTopPadding,
-                                SharedSpacing.Md,
-                                SharedGridBottomClearance,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
-                            verticalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
-                        ) {
-                            items(books, key = itemKey) { bookCard(it) }
-                            searchFooter?.let { footer ->
-                                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { footer() }
-                            }
-                        }
-                    }
+                HomeBooks(
+                    books, useListView, itemKey, bookCard, bookListItem,
+                    density, compactRows, listState, gridState, searchFooter,
+                    resolvedGridCells,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFilters(
+    filter: MobileUnifiedLibraryFilter,
+    sortLabel: String,
+    advancedFilterCount: Int,
+    useListView: Boolean,
+    strings: SharedAndroidUnifiedHomeStrings,
+    onFilterChange: (MobileUnifiedLibraryFilter) -> Unit,
+    onControls: () -> Unit,
+    onAdvancedFilters: () -> Unit,
+    onListViewChange: (Boolean) -> Unit,
+    density: SharedAndroidHomeDensity,
+    contentSearchActive: Boolean,
+    sectionTitle: String?,
+    layoutPicker: (@Composable () -> Unit)?,
+) {
+    // Hierarchy is carried by one header row: what this section is, how it is ordered, and the
+    // two view controls. The status filters get their own row underneath, which is also what
+    // lets the chip row fit on a 360dp phone now that sort no longer competes for its width.
+    SharedHomeSectionHeader(
+        title = sectionTitle,
+        sortLabel = sortLabel,
+        advancedFilterCount = advancedFilterCount,
+        useListView = useListView,
+        contentSearchActive = contentSearchActive,
+        strings = strings,
+        onControls = onControls,
+        onAdvancedFilters = onAdvancedFilters,
+        onListViewChange = onListViewChange,
+        layoutPicker = layoutPicker,
+        modifier = Modifier.padding(top = density.filterRowTopGap),
+    )
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Sm),
+        verticalAlignment = Alignment.CenterVertically,
+        contentPadding = PaddingValues(
+            start = SharedSpacing.Xxs,
+            end = SharedSpacing.Xxs,
+            top = SharedSpacing.Xs,
+        ),
+    ) {
+        items(MobileUnifiedLibraryFilter.entries) { option ->
+            FilterChip(
+                selected = filter == option,
+                onClick = { onFilterChange(option) },
+                label = { Text(strings.filterLabels.getValue(option)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> androidx.compose.foundation.layout.ColumnScope.HomeSearchResults(
+    books: List<T>,
+    itemKey: (T) -> String,
+    bookListItem: @Composable (T) -> Unit,
+    density: SharedAndroidHomeDensity,
+    contentResultRow: @Composable (T, SharedGlobalSearchBookResult, Boolean, () -> Unit) -> Unit,
+    resultState: LazyListState,
+    searchFooter: (@Composable () -> Unit)?,
+    expandedBooks: MutableMap<String, Boolean>,
+    contentSearchResults: List<SharedGlobalSearchBookResult>,
+) {
+    val contentResultsById = remember(contentSearchResults) { contentSearchResults.associateBy { it.bookId } }
+    HomeBookSurface(density) {
+        LazyColumn(
+            state = resultState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                SharedSpacing.Md,
+                density.gridContentTopPadding,
+                SharedSpacing.Md,
+                SharedGridBottomClearance,
+            ),
+            verticalArrangement = Arrangement.spacedBy(SharedSpacing.Md),
+        ) {
+            // Iterate the merged book list, not the content results: books matching
+            // metadata only must still appear, just without the matched-text body.
+            items(books, key = itemKey) { book ->
+                val result = contentResultsById[itemKey(book)]
+                if (result != null) {
+                    val expanded = expandedBooks[result.bookId] == true
+                    contentResultRow(
+                        book,
+                        result,
+                        expanded,
+                        { expandedBooks[result.bookId] = !expanded },
+                    )
+                } else {
+                    bookListItem(book)
+                }
+            }
+            searchFooter?.let { footer -> item { footer() } }
+        }
+    }
+}
+
+@Composable
+private fun <T> androidx.compose.foundation.layout.ColumnScope.HomeBooks(
+    books: List<T>,
+    useListView: Boolean,
+    itemKey: (T) -> String,
+    bookCard: @Composable (T) -> Unit,
+    bookListItem: @Composable (T) -> Unit,
+    density: SharedAndroidHomeDensity,
+    compactRows: Boolean,
+    listState: LazyListState,
+    gridState: LazyGridState,
+    searchFooter: (@Composable () -> Unit)?,
+    resolvedGridCells: GridCells,
+) {
+    HomeBookSurface(density) {
+        if (useListView) {
+            val spacing = if (compactRows) 0.dp else SharedSpacing.Md
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    spacing,
+                    density.gridContentTopPadding,
+                    spacing,
+                    SharedGridBottomClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                items(books, key = itemKey) { bookListItem(it) }
+                searchFooter?.let { footer -> item { footer() } }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = resolvedGridCells,
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    SharedSpacing.Md,
+                    density.gridContentTopPadding,
+                    SharedSpacing.Md,
+                    SharedGridBottomClearance,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
+                verticalArrangement = Arrangement.spacedBy(SharedSpacing.Lg),
+            ) {
+                items(books, key = itemKey) { bookCard(it) }
+                searchFooter?.let { footer ->
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { footer() }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.HomeBookSurface(
+    density: SharedAndroidHomeDensity,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        Modifier.weight(1f).padding(top = density.gridCardTopGap),
+        shape = sharedContentSheetShape(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        content = content,
+    )
 }
 
 /**
