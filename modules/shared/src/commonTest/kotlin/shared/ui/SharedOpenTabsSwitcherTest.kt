@@ -15,6 +15,15 @@ import kotlin.test.assertTrue
  * These cover the shared projection: EPUB first, the active tab per reader, and 1-based labels.
  */
 class SharedOpenTabsSwitcherTest {
+    @Test
+    fun dropOnlyCommitsAReorderOfTheCurrentTabs() {
+        val order = listOf("b", "a")
+        assertTrue(shouldCommitTabOrder(order, listOf("a", "b")))
+        for (open in listOf(order, listOf("a"), listOf("a", "b", "c"), listOf("a", "c"))) {
+            assertTrue(!shouldCommitTabOrder(order, open))
+        }
+    }
+
 
     @Test
     fun `lists text tabs before fixed layout tabs and flags one active tab per reader`() {

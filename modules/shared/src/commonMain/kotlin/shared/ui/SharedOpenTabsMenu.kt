@@ -376,75 +376,15 @@ private fun OpenTabsGroup(
     cover: @Composable (SharedOpenTab, Modifier) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    // Set on drag start and owned by the drag until the caller's list has caught up with it.
-    var draggedOrder by remember { mutableStateOf<List<String>?>(null) }
-    // A keyed lazy list follows its first visible row into that row's new index, so a reorder that
-    // crosses the top of the window scrolls the window by a row on its own. The position is pinned
-    // back before the next measure so that only the lifted row changes slot.
-    var pinnedScroll by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    val dragState = remember(listState) {
-        SharedToolbarDragDropState(listState) { from, target ->
-            draggedOrder?.let { order ->
-                val fromIndex = order.indexOf(from)
-                val targetIndex = order.indexOf(target)
-                if (fromIndex >= 0 && targetIndex >= 0) {
-                    val next = order.movedItem(fromIndex, targetIndex)
-                    if (next != order) {
-                        pinnedScroll = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-                        draggedOrder = next
-                    }
-                }
-            }
-        }
-    }
+    val drag = remember(listState) { OpenTabDrag(listState) }
+    val dragState = drag.state
     val commitOrder = rememberUpdatedState(onTabOrderCommitted)
+    val currentTabs = rememberUpdatedState(tabs)
     val canReorder = onTabOrderCommitted != null && tabs.size > 1
-    val order = draggedOrder
-    val orderedTabs = if (order == null) {
-        tabs
-    } else {
-        val tabsById = tabs.associateBy { it.bookId }
-        order.mapNotNull { tabsById[it] }
-    }
-
-    // The finished order reaches this composition as a state change a few frames after the drop;
-    // until it does, keep drawing the order the drag produced instead of snapping back.
-    LaunchedEffect(tabs) {
-        val dragged = draggedOrder ?: return@LaunchedEffect
-        if (dragState.draggedItemId != null) return@LaunchedEffect
-        val openIds = tabs.map { it.bookId }
-        if (openIds == dragged || openIds.toSet() != dragged.toSet()) draggedOrder = null
-    }
-
-    SideEffect {
-        val pin = pinnedScroll ?: return@SideEffect
-        pinnedScroll = null
-        listState.requestScrollToItem(pin.first, pin.second)
-    }
-
-    // Pushing the lifted row into the window's edge scrolls the group by that overflow: the window
-    // follows the push one to one, and the row it passes is reordered before the window moves. A
-    // scroll lands at once while the layout that shows it waits for the next frame, so what is
-    // already pending comes off the next reading instead of being scrolled twice.
-    val edge = with(density) { OpenTabAutoScrollEdge.toPx() }
-    val pendingScroll = remember { PendingWindowScroll() }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo }.collect { pendingScroll.value = 0f }
-    }
-    val scrollByPush: (String, Float) -> Unit = { liftedId, dragOffsetY ->
-        val info = listState.layoutInfo
-        val lifted = info.visibleItemsInfo.find { it.key == liftedId }
-        if (lifted != null) {
-            val overflow = openTabDragEdgeOverflow(
-                liftedCenter = lifted.offset - pendingScroll.value + dragOffsetY + lifted.size / 2f,
-                viewportStart = info.viewportStartOffset,
-                viewportEnd = info.viewportEndOffset,
-                edge = edge,
-            )
-            if (overflow != 0f) pendingScroll.value += listState.dispatchRawDelta(overflow)
-        }
-    }
+    val orderedTabs = drag.ordered(tabs)
+    val scrollByPush = rememberTabEdgeScroll(listState)
+    LaunchedEffect(tabs, dragState.draggedItemId) { drag.reconcile(tabs) }
+    SideEffect { drag.restoreWindow() }
 
     if (sectionLabel != null) OpenTabsSectionLabel(sectionLabel)
     LazyColumn(
@@ -483,30 +423,110 @@ private fun OpenTabsGroup(
                     isDragging = isDragged,
                     onSelect = { onTabSelected(tab) },
                     onClose = { onTabClosed(tab) },
-                    onDragStart = {
-                        draggedOrder = orderedTabs.map { it.bookId }
-                        dragState.onDragStart(tab.bookId)
-                    },
+                    onDragStart = { drag.start(tab.bookId, orderedTabs) },
                     onDrag = { delta ->
                         // The row is reordered against the layout the finger sees, then the window
                         // scrolls by whatever the push left past its edge.
                         dragState.onDrag(delta)
                         scrollByPush(tab.bookId, dragState.dragOffset.y)
                     },
-                    onDragEnd = {
-                        val finished = draggedOrder
-                        dragState.onDragEnd()
-                        if (finished != null && finished != tabs.map { it.bookId }) {
-                            commitOrder.value?.invoke(finished)
-                        } else {
-                            draggedOrder = null
-                        }
-                    },
+                    onDragEnd = { drag.finish(currentTabs.value, commitOrder.value) },
                     cover = cover,
                 )
             }
         }
     }
+}
+
+private class OpenTabDrag(private val listState: androidx.compose.foundation.lazy.LazyListState) {
+    // Set on drag start and owned by the drag until the caller's list has caught up with it.
+    private var draggedOrder by mutableStateOf<List<String>?>(null)
+    // A keyed lazy list follows its first visible row into that row's new index, so a reorder that
+    // crosses the top of the window scrolls the window by a row on its own. The position is pinned
+    // back before the next measure so that only the lifted row changes slot.
+    private var pinnedScroll by mutableStateOf<Pair<Int, Int>?>(null)
+    val state = SharedToolbarDragDropState(listState) { from, target ->
+        draggedOrder?.let { order ->
+            val fromIndex = order.indexOf(from)
+            val targetIndex = order.indexOf(target)
+            if (fromIndex >= 0 && targetIndex >= 0) {
+                val next = order.movedItem(fromIndex, targetIndex)
+                if (next != order) {
+                    pinnedScroll = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                    draggedOrder = next
+                }
+            }
+        }
+    }
+
+    fun start(id: String, tabs: List<SharedOpenTab>) {
+        draggedOrder = tabs.map { it.bookId }
+        state.onDragStart(id)
+    }
+
+    fun ordered(tabs: List<SharedOpenTab>): List<SharedOpenTab> {
+        val order = draggedOrder ?: return tabs
+        val tabsById = tabs.associateBy { it.bookId }
+        if (order.size != tabsById.size || !order.all(tabsById::containsKey)) return tabs
+        return order.map(tabsById::getValue)
+    }
+
+    fun finish(tabs: List<SharedOpenTab>, commit: ((List<String>) -> Unit)?) {
+        val finished = draggedOrder
+        state.onDragEnd()
+        if (commit != null && finished != null && shouldCommitTabOrder(finished, tabs.map { it.bookId })) {
+            commit(finished)
+        } else draggedOrder = null
+    }
+
+    // The finished order reaches this composition as a state change a few frames after the drop;
+    // until it does, keep drawing the order the drag produced instead of snapping back.
+    fun reconcile(tabs: List<SharedOpenTab>) {
+        val dragged = draggedOrder ?: return
+        if (state.draggedItemId == null && !shouldCommitTabOrder(dragged, tabs.map { it.bookId })) {
+            draggedOrder = null
+        }
+    }
+
+    fun restoreWindow() {
+        val pin = pinnedScroll ?: return
+        pinnedScroll = null
+        listState.requestScrollToItem(pin.first, pin.second)
+    }
+}
+
+// A tab opened or closed during a drag must never be lost or resurrected by the drop.
+internal fun shouldCommitTabOrder(order: List<String>, open: List<String>): Boolean =
+    order != open && order.size == open.size && order.toSet() == open.toSet()
+
+@Composable
+private fun rememberTabEdgeScroll(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+): (String, Float) -> Unit {
+    val density = LocalDensity.current
+    // Pushing the lifted row into the window's edge scrolls the group by that overflow: the window
+    // follows the push one to one, and the row it passes is reordered before the window moves. A
+    // scroll lands at once while the layout that shows it waits for the next frame, so what is
+    // already pending comes off the next reading instead of being scrolled twice.
+    val edge = with(density) { OpenTabAutoScrollEdge.toPx() }
+    val pendingScroll = remember { PendingWindowScroll() }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo }.collect { pendingScroll.value = 0f }
+    }
+    val scrollByPush: (String, Float) -> Unit = { liftedId, dragOffsetY ->
+        val info = listState.layoutInfo
+        val lifted = info.visibleItemsInfo.find { it.key == liftedId }
+        if (lifted != null) {
+            val overflow = openTabDragEdgeOverflow(
+                liftedCenter = lifted.offset - pendingScroll.value + dragOffsetY + lifted.size / 2f,
+                viewportStart = info.viewportStartOffset,
+                viewportEnd = info.viewportEndOffset,
+                edge = edge,
+            )
+            if (overflow != 0f) pendingScroll.value += listState.dispatchRawDelta(overflow)
+        }
+    }
+    return scrollByPush
 }
 
 @Composable
