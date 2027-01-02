@@ -94,11 +94,14 @@ def matrix(f):
     for blob, role in zip(f.keys[2:], ("manager", "friend", "guest"), strict=True):
         actors[role] = key(f.admin("assign", **assignment(blob, role)))
     assert len(f.admin("users")["entries"]) == 4
-    assert f.admin("inspect")["schema"] == 4
+    baseline = {"library-v4", "profiles-v1", "owner-recovery-v1", "owner-handoff-v1"}
+    info = f.admin("inspect")
+    assert info["schema"] == 4 and baseline <= set(info["features"])
 
     for role, actor in actors.items():
         writer = role in ("manager", "owner")
         caps = call(f.gate, f.root, actor, "capabilities")
+        assert baseline <= set(caps["features"])
         assert caps["isOwner"] == (role == "owner")
         assert caps["role"] == ("manager" if writer else role)
         for cmd in ("stat", "list", "scan"):

@@ -124,7 +124,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     review = command(issuer, "invitation", invitationId=token)
     assert review["issuerId"] == first["grantId"] and review["fingerprint"] == second["fingerprint"]
     assert command(issuer, "confirm", **confirmation(token))["state"] == "confirmed"
-    assert managed.read_text().count(public("second")) == 1 and "Tablet" not in managed.read_text()
+    assert managed.read_text().count(public("second")) == 1 and " Doxa: Owner - Tablet" in managed.read_text()
     assert managed_parts(managed)[2] == original
     same_profile(candidate, second)
     command(candidate, "roster", success=False)

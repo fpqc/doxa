@@ -187,6 +187,22 @@ if __name__ == "__main__":
         def fresh():
             return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
 
+        f = fresh()
+        previous = json.loads((f.root / "library.json").read_bytes())["gateId"]
+        args = plan(f)
+        repair = {**args, "previousGate": previous}
+        del repair["rosterDigest"]
+        deny(f, "repair", repair)
+        f.gate.rename(f.base / "old-gate")
+        shutil.copy2(f.base / "old-gate", f.gate)
+        call(f.gate, f.root, f.owner, "repair", repair, deny=True)
+        deny(f, "repair", dict(repair, confirmed=False))
+        deny(f, "repair", dict(repair, previousGate="0"*64))
+        stat = f.root.stat()
+        reply = call(f.gate, f.root, None, "repair", repair, expectedRootId=f"{stat.st_dev}-{stat.st_ino}")
+        assert reply["access"] == "fallback" and reply["rosterDigest"] == args["rosterDigest"]
+        assert f.admin("reactivate", **args)["access"] == "gated"
+        call(f.gate, f.root, f.owner, "stat")
         exercise(fresh())
         activations = interrupted_activation(fresh())
         for cmd in ("withdraw", "reactivate"):

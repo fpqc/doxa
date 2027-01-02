@@ -316,6 +316,11 @@ fn inspect(root: &Dir, id: &str) -> Result<V> {
 }
 
 fn library_header(root: &Dir, id: &str) -> Result<V> {
+    checked_header(root, id, None)
+}
+
+// Only the full SSH repair path may name the exact former installation.
+fn checked_header(root: &Dir, id: &str, previous: Option<&V>) -> Result<V> {
     let h = root.json("library.json")?;
     ensure(
         h["schema"] == 4 && h["encoding"] == 1 && h["layout"] == "bundle1",
@@ -346,7 +351,14 @@ fn library_header(root: &Dir, id: &str) -> Result<V> {
             v4(&h["handoffId"])?;
             sha(&h["rosterDigest"])?;
         } else {
-            ensure(h["gateId"] == gate_id()?, "DENIED")?;
+            if let Some(expected) = previous {
+                ensure(
+                    h["gateId"] == *expected && h["gateId"] != gate_id()?,
+                    "STALE",
+                )?;
+            } else {
+                ensure(h["gateId"] == gate_id()?, "DENIED")?;
+            }
         }
         root.sub("grants")?;
     } else {
@@ -363,7 +375,9 @@ fn library_header(root: &Dir, id: &str) -> Result<V> {
     Ok(h)
 }
 fn summary(root: &Dir, h: &V, grant: Option<&V>) -> Result<V> {
+    // Additive implementation features, never a substitute for checking the caller's grant.
     let mut v = json!({"schema":4,"protocol":"1.0","accessModel":MODEL,"libraryId":h["libraryId"],
+        "features":["library-v4","profiles-v1","owner-recovery-v1","owner-handoff-v1","owner-repair-v1"],
         "profileId":h["ownerProfileId"],"access":h["access"],"revision":root.revision()?,"rootId":root.identity()?});
     if h["access"] == "fallback" {
         for k in ["gateId", "handoffId", "rosterDigest"] {
@@ -489,10 +503,19 @@ pub fn admin(q: &V) -> Result<V> {
         initialize(&root, id, &a["profileId"])?;
     }
     let _lock = root.lock(!matches!(cmd, "inspect" | "roster" | "users"))?;
-    let mut h = inspect(&root, id)?;
+    let mut h = if cmd == "repair" {
+        let h = checked_header(&root, id, Some(&a["previousGate"]))?;
+        ensure(h["access"] == "gated", "DENIED")?;
+        user(&root, &h, &h["ownerProfileId"])?;
+        root.descend(&["profiles", v4(&h["ownerProfileId"])?, "books"], false)?;
+        h
+    } else {
+        inspect(&root, id)?
+    };
     if matches!(
         cmd,
         "activate"
+            | "repair"
             | "grant"
             | "revoke"
             | "users"
@@ -543,6 +566,27 @@ pub fn admin(q: &V) -> Result<V> {
         )?;
     }
     match cmd {
+        "repair" => {
+            fields(
+                a,
+                &[
+                    "profileId",
+                    "previousGate",
+                    "expectedRevision",
+                    "exclusive",
+                    "confirmed",
+                    "handoffId",
+                ],
+            )?;
+            let mut args = a.clone();
+            args.as_object_mut()
+                .ok_or(Fault("BAD_JSON"))?
+                .remove("previousGate");
+            args["rosterDigest"] =
+                users::page(&root, path, id, &h, &json!({}))?["rosterDigest"].clone();
+            // Use the same drain, history validation and durable receipt as a normal withdrawal.
+            return handoff::change(&root, path, id, &mut h, "withdraw", &args);
+        }
         "withdraw" | "reactivate" => return handoff::change(&root, path, id, &mut h, cmd, a),
         "init" => ensure(
             h["access"] == "personal"

@@ -137,7 +137,10 @@ class Fixture:
         self.invoke(self.temp, packet("enroll", self.claim), deny=True)
         lines = self.managed.read_text()
         assert self.keys[0] not in lines and lines.count(self.keys[1]) == 1
-        assert "Reader" not in lines
+        assert self.claim["label"] not in lines
+        tagged = next(line for line in lines.splitlines() if self.keys[1] in line)
+        assert tagged.split(" Doxa: ")[1] == "Owner - Reader_s tablet _ _5 _ _blue_ _ _X_ _ _ _Q_"
+        self.managed.write_text(lines.replace(tagged, tagged.split(" doxa-device-")[0] + " renamed by owner"))
         assert managed_parts(self.managed)[2] == self.foreign
         assert len(self.admin("roster")["entries"]) == 2
         return points
@@ -441,6 +444,13 @@ def account_transactions(f):
     tx("bootstrap", owner, b"Y")
     tx("bootstrap", owner, b"Y")
     assert f.managed.read_bytes() == generated + original
+    labeled = generated.split(b" doxa-full-")[0] + b" any custom comment!\n"
+    f.managed.write_bytes(labeled + original)
+    tx("bootstrap", owner, b"Y")
+    assert f.managed.read_bytes() == labeled + original
+    tx("remove-owner", owner, b"Y")
+    assert f.managed.read_bytes() == original
+    tx("bootstrap", owner, b"Y")
     root = f.root.stat()
     binding = [str(f.root), f"{root.st_dev}-{root.st_ino}", original.split()[6].decode()]
     for mode, retire, prefix in (("admin", "remove-promoted", "admin"), ("owner", "remove-owner", "full")):

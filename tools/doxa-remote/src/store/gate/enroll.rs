@@ -593,7 +593,13 @@ impl<'a> Links<'a> {
                 save(&self.dir, r, "approved")?;
             }
             point("link-approved")?;
-            self.keys.add(&k, &blob, false)?;
+            let person = user(self.root, self.h, &k["profileId"])?;
+            self.keys.add_device(
+                &k,
+                &blob,
+                label(&person["displayName"])?,
+                label(&r["candidate"]["label"])?,
+            )?;
             point("link-key")?;
             if ticket(r) {
                 ensure(
@@ -914,6 +920,6 @@ pub(super) fn history(root: &Dir, path: &str, id: &str, h: &V) -> Result<V> {
     }
     Ok(json!(digest(&canonical(&json!([
         receipts,
-        digest(keys.body()?.as_bytes())
+        digest(managed::canonical_keys(&keys.body()?).as_bytes())
     ])))))
 }

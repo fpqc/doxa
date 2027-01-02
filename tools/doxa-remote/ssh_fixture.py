@@ -28,7 +28,10 @@ def managed_parts(path):
     binding, digest = header.split(b" ")
     body, after = rest.split(END + binding + b"\n")
     assert not body or body.endswith(b"\n")
-    assert hashlib.sha256(body).hexdigest().encode() == digest
+    import re
+    signed = re.sub(rb'( --(grant|invite) ([a-f0-9-]+) --fingerprint [^"]+" ecdsa-sha2-nistp256 [A-Za-z0-9+/=]+)[^\n]*',
+                    lambda m: m[1] + b" doxa-" + (b"device" if m[2] == b"grant" else b"invite") + b"-" + m[3], body)
+    assert hashlib.sha256(signed).hexdigest().encode() == digest
     return before, body, after
 
 

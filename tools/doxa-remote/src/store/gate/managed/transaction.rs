@@ -144,18 +144,21 @@ fn locate(
     tag: &str,
     blob: &str,
     line: &[u8],
-) -> Result<Option<usize>> {
+) -> Result<Option<std::ops::Range<usize>>> {
     let mut found = None;
     let mut offset = 0;
     for row in data.split_inclusive(|c| *c == b'\n') {
-        if row == line {
+        let prefix = line
+            .strip_suffix(format!(" {tag}\n").as_bytes())
+            .ok_or(Fault("CONFLICT"))?;
+        if row
+            .strip_prefix(prefix)
+            .is_some_and(|s| s.is_empty() || s[0].is_ascii_whitespace())
+        {
             ensure(found.is_none() && !managed.contains(&offset), "CONFLICT")?;
-            found = Some(offset);
+            found = Some(offset..offset + row.len());
         } else {
-            ensure(
-                !has(row, &blob.as_bytes()[..blob.len() - 2]) && !has(row, tag.as_bytes()),
-                "CONFLICT",
-            )?;
+            ensure(!has(row, &blob.as_bytes()[..blob.len() - 2]), "CONFLICT")?;
         }
         offset += row.len();
     }
@@ -348,8 +351,8 @@ fn transaction(mode: &str, input: &mut impl BufRead, out: &mut impl Write) -> Re
             return Ok(());
         }
     } else if matches!(mode, "remove-owner" | "remove-promoted") {
-        let offset = found.ok_or(Fault("CONFLICT"))?;
-        updated.drain(offset..offset + line.len());
+        let range = found.ok_or(Fault("CONFLICT"))?;
+        updated.drain(range);
     } else if found.is_none() {
         updated.splice(..0, line.bytes());
     }

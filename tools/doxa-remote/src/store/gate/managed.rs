@@ -56,6 +56,37 @@ struct Section<'a> {
     after: &'a [u8],
 }
 
+// Reconstruct the original v1 machine tag from the forced command. This keeps
+// pre-label receipts valid while excluding only the SSH comment from identity.
+pub(super) fn canonical_keys(body: &str) -> String {
+    let mut out = String::new();
+    for row in body.split_inclusive('\n') {
+        if row.starts_with("restrict,command=\"")
+            && let Some((cmd, key)) = row.split_once("\" ecdsa-sha2-nistp256 ")
+            && let Some(blob) = key.split_ascii_whitespace().next()
+            && key.starts_with(blob)
+            && fingerprint(blob).is_ok()
+            && let Some((before, _)) = cmd.rsplit_once(" --fingerprint ")
+            && let Some((flags, id)) = before.rsplit_once(' ')
+            && let Some(mark) = if flags.ends_with(" --grant") {
+                Some("device")
+            } else if flags.ends_with(" --invite") {
+                Some("invite")
+            } else {
+                None
+            }
+            && row.ends_with('\n')
+        {
+            out.push_str(&format!(
+                "{cmd}\" ecdsa-sha2-nistp256 {blob} doxa-{mark}-{id}\n"
+            ));
+        } else {
+            out.push_str(row);
+        }
+    }
+    out
+}
+
 impl Snapshot {
     fn section(&self, binding: &str) -> Result<Option<Section<'_>>> {
         let mut start = None;
@@ -71,13 +102,16 @@ impl Snapshot {
                 ensure(section.is_none(), "CONFLICT")?;
                 if let Some((begin, pos)) = start {
                     let raw = &self.bytes[pos..offset];
-                    let header = format!("{BEGIN}{binding} {}\n", digest(raw));
+                    let body = std::str::from_utf8(raw).map_err(|_| Fault("CONFLICT"))?;
+                    let header = format!(
+                        "{BEGIN}{binding} {}\n",
+                        digest(canonical_keys(body).as_bytes())
+                    );
                     ensure(
                         &self.bytes[begin..pos] == header.as_bytes()
                             && line == format!("{END}{binding}\n").as_bytes(),
                         "CONFLICT",
                     )?;
-                    let body = std::str::from_utf8(raw).map_err(|_| Fault("CONFLICT"))?;
                     section = Some(Section {
                         before: &self.bytes[..begin],
                         body,
@@ -198,7 +232,7 @@ impl Managed {
             let block = format!(
                 "{BEGIN}{} {}\n{body}{END}{}\n",
                 self.binding,
-                digest(body.as_bytes()),
+                digest(canonical_keys(body).as_bytes()),
                 self.binding
             );
             [section.before, block.as_bytes(), section.after].concat()
@@ -236,7 +270,7 @@ impl Managed {
     }
 
     fn inspect(&self, key: &V, blob: &str, temporary: bool) -> Result<(String, String, bool)> {
-        let line = self.line(key, blob, temporary)?;
+        let mut line = self.line(key, blob, temporary)?;
         let id = v4(&key["grantId"])?;
         self.unchanged()?;
         let previous = self.previous.borrow();
@@ -255,7 +289,8 @@ impl Managed {
         let body = section.body.to_owned();
         let mut found = false;
         for prior in body.split_inclusive('\n') {
-            if prior == line {
+            if canonical_keys(prior) == line {
+                line = prior.to_owned();
                 ensure(!found, "CONFLICT")?;
                 found = true;
             } else if !prior.trim_start().starts_with('#') {
@@ -270,6 +305,31 @@ impl Managed {
 
     pub(super) fn contains(&self, key: &V, blob: &str, temporary: bool) -> Result<bool> {
         Ok(self.inspect(key, blob, temporary)?.2)
+    }
+
+    pub(super) fn add_device(&self, key: &V, blob: &str, person: &str, device: &str) -> Result<()> {
+        let (mut body, line, found) = self.inspect(key, blob, false)?;
+        if !found {
+            let clean = |s: &str| {
+                s.chars()
+                    .map(|c| {
+                        if c.is_alphanumeric() || " ._-".contains(c) {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect::<String>()
+            };
+            body.push_str(&format!(
+                "{} Doxa: {} - {}\n",
+                line.trim_end(),
+                clean(person),
+                clean(device)
+            ));
+            self.publish(&body)?;
+        }
+        Ok(())
     }
 
     pub(super) fn add(&self, key: &V, blob: &str, temporary: bool) -> Result<()> {
