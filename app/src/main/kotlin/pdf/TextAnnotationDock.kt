@@ -142,9 +142,7 @@ fun TextAnnotationDock(
     backgroundColorPalette: List<Color>,
     onBackgroundColorPaletteChange: (List<Color>) -> Unit,
     onUpdateStyle: (SpanStyle) -> Unit,
-    onApplyToSelection: () -> Unit,
     onPopupStateChange: (Boolean) -> Unit,
-    onInsertTextBox: () -> Unit,
     bottomDockPadding: androidx.compose.ui.unit.Dp = 0.dp,
     popupsBelowBar: Boolean = false,
     // Side-docked bars render vertically with semi-circle caps and open
@@ -166,84 +164,31 @@ fun TextAnnotationDock(
     onNumberedListClick: () -> Unit = {},
     onBulletedListClick: () -> Unit = {},
     onAlignmentSelected: (SharedPdfRichTextAlign) -> Unit = {},
-    /**
-     * Currently retired on Android (page editor hidden, tap creates boxes):
-     * false hides the insert-text-box cell. Defaults true.
-     */
-    showInsertTextBox: Boolean = true,
 ) {
     val dockState = rememberPdfTextDockState(onPopupStateChange)
 
-    val fontPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri -> uri?.let { onImportFont(it) } }
-    )
-
-    val fontSizes = AndroidPdfTextDockFontSizes
-
-    val sidePopupAlignment = when (dockLocation) {
-        DockLocation.LEFT -> Alignment.CenterStart
-        DockLocation.RIGHT -> Alignment.CenterEnd
-        else -> null
-    }
-    val sidePopupOffsetX = when (dockLocation) {
-        DockLocation.LEFT -> SharedPdfSideWheelWidth + 8.dp
-        DockLocation.RIGHT -> -(SharedPdfSideWheelWidth + 8.dp)
-        else -> null
+    val anchor = remember(dockLocation, isVertical, popupsBelowBar) {
+        DockPopupAnchor(dockLocation, isVertical, popupsBelowBar)
     }
     val boxModifier = if (isVertical) Modifier.width(SharedPdfSideWheelWidth).then(dragGestureModifier) else Modifier.fillMaxWidth().then(dragGestureModifier)
     Box(modifier = boxModifier, contentAlignment = if (isVertical) Alignment.Center else Alignment.BottomCenter) {
         SharedPdfTextDockPopupHost(
             state = dockState,
             bottomDockPadding = bottomDockPadding,
-            popupAlignment = sidePopupAlignment
+            popupAlignment = anchor.sideAlignment
                 ?: if (popupsBelowBar) Alignment.TopCenter else Alignment.BottomCenter,
             popupOffsetY = if (isVertical) 0.dp else if (popupsBelowBar) 48.dp + 8.dp else null,
-            popupOffsetX = sidePopupOffsetX,
+            popupOffsetX = anchor.sideOffset,
             currentStyle = currentStyle,
             textColorPalette = textColorPalette,
             onTextColorPaletteChange = onTextColorPaletteChange,
             backgroundColorPalette = backgroundColorPalette,
             onBackgroundColorPaletteChange = onBackgroundColorPaletteChange,
             onUpdateStyle = onUpdateStyle,
-            onApplyToSelection = onApplyToSelection,
-            labels = SharedPdfTextDockPopupLabels(
-                fontColor = stringResource(R.string.label_font_color),
-                highlightColor = stringResource(R.string.label_highlight_color),
-                close = stringResource(R.string.action_close),
-                spectrum = SharedPdfTextDockColorPickerLabels(
-                    back = stringResource(R.string.action_back), spectrum = stringResource(R.string.label_spectrum),
-                    hex = stringResource(R.string.theme_color_hex), red = stringResource(R.string.color_r),
-                    green = stringResource(R.string.color_g), blue = stringResource(R.string.color_b), done = stringResource(R.string.action_done),
-                ),
-            ),
+            onApplyToSelection = {},
+            labels = dockPopupLabels(),
             fontFamilyContent = {
-                SharedPdfTextDockFontPanel(
-                    presetsLabel = stringResource(R.string.tab_presets), importedLabel = stringResource(R.string.tab_imported),
-                    importLabel = stringResource(R.string.action_import), noImportedFontsLabel = stringResource(R.string.msg_no_fonts_imported),
-                    onImportClick = { fontPickerLauncher.launch(supportedFontMimeTypes()) },
-                    hasImportedFonts = customFonts.isNotEmpty(),
-                    presetContent = {
-                        LazyColumn {
-                            item { FontItem(stringResource(R.string.font_default_system), currentFontName == "Default" || currentFontName == null, FontFamily.Default) {
-                                onFontSelected("Default", null); dockState.dismiss()
-                            } }
-                            items(io.github.fpqc.doxa.epubreader.ReaderFont.entries.toTypedArray()) { font ->
-                                if (font == io.github.fpqc.doxa.epubreader.ReaderFont.ORIGINAL) return@items
-                                FontItem(font.displayName, currentFontName == font.displayName,
-                                    io.github.fpqc.doxa.epubreader.getComposeFontFamily(font, null, LocalContext.current.assets)) {
-                                    onFontSelected(font.displayName, androidPdfTextDockBuiltInFontPath(font.displayName)); dockState.dismiss()
-                                }
-                            }
-                        }
-                    },
-                    importedContent = {
-                        LazyColumn { items(customFonts) { font ->
-                            val family = remember(font.path) { try { FontFamily(Font(File(font.path))) } catch (_: Exception) { FontFamily.Default } }
-                            FontItem(font.displayName, currentFontName == font.displayName, family) { onFontSelected(font.displayName, font.path); dockState.dismiss() }
-                        } }
-                    },
-                )
+                DockFonts(customFonts, currentFontName, onImportFont, onFontSelected, dockState)
             },
         )
 
@@ -262,60 +207,22 @@ fun TextAnnotationDock(
             isUnderline = isUnderline,
             isStrikethrough = isStrike,
             bottomDockPadding = bottomDockPadding,
-            labels = SharedPdfTextDockBarLabels(
-                selectFontFamily = stringResource(R.string.content_desc_select_font_family),
-                selectFontSize = stringResource(R.string.content_desc_select_font_size),
-                fontBackground = stringResource(R.string.content_desc_font_background),
-                bold = stringResource(R.string.content_desc_bold),
-                italic = stringResource(R.string.content_desc_italic),
-                underline = stringResource(R.string.content_desc_underline),
-                strikethrough = stringResource(R.string.content_desc_strikethrough),
-                insertTextBox = stringResource(R.string.content_desc_insert_text_box),
-                numberedList = stringResource(R.string.content_desc_numbered_list),
-                bulletedList = stringResource(R.string.content_desc_bulleted_list),
-                textAlignment = stringResource(R.string.content_desc_text_alignment),
-                alignLeft = stringResource(R.string.content_desc_align_left),
-                alignCenter = stringResource(R.string.content_desc_align_center),
-                alignRight = stringResource(R.string.content_desc_align_right),
-            ),
-            painters = SharedPdfTextDockBarPainters(
-                fonts = painterResource(R.drawable.fonts),
-                background = painterResource(R.drawable.font_background),
-                bold = painterResource(R.drawable.format_bold),
-                italic = painterResource(R.drawable.format_italic),
-                underline = painterResource(R.drawable.format_underlined),
-                strikethrough = painterResource(R.drawable.format_strikethrough),
-                textBox = painterResource(R.drawable.text_box),
-                numberedList = painterResource(R.drawable.format_list_numbered),
-                bulletedList = painterResource(R.drawable.list),
-                alignLeft = painterResource(R.drawable.format_align_left),
-                alignCenter = painterResource(R.drawable.format_align_center),
-                alignRight = painterResource(R.drawable.format_align_right),
-            ),
+            labels = dockBarLabels(),
+            painters = dockBarPainters(),
             onFontFamilyClick = { dockState.togglePopup(ActivePopup.FONT_FAMILY) },
             onFontSizeClick = { dockState.togglePopup(ActivePopup.FONT_SIZE) },
             onTextColorClick = { dockState.showPalettePopup(ActivePopup.COLOR) },
             onBackgroundColorClick = { dockState.showPalettePopup(ActivePopup.BACKGROUND) },
             onBoldClick = {
-                onUpdateStyle(currentStyle.copy(fontWeight = if (isBold) FontWeight.Normal else FontWeight.Bold, fontFamily = currentStyle.fontFamily)); onApplyToSelection()
+                onUpdateStyle(currentStyle.copy(fontWeight = if (isBold) FontWeight.Normal else FontWeight.Bold))
             },
             onItalicClick = {
-                onUpdateStyle(currentStyle.copy(fontStyle = if (isItalic) FontStyle.Normal else FontStyle.Italic, fontFamily = currentStyle.fontFamily)); onApplyToSelection()
+                onUpdateStyle(currentStyle.copy(fontStyle = if (isItalic) FontStyle.Normal else FontStyle.Italic))
             },
-            onUnderlineClick = {
-                val hasStrike = currentDecoration.contains(TextDecoration.LineThrough)
-                val next = if (isUnderline) { if (hasStrike) TextDecoration.LineThrough else TextDecoration.None }
-                else if (hasStrike) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline
-                onUpdateStyle(currentStyle.copy(textDecoration = next, fontFamily = currentStyle.fontFamily)); onApplyToSelection()
-            },
-            onStrikethroughClick = {
-                val hasUnderline = currentDecoration.contains(TextDecoration.Underline)
-                val next = if (isStrike) { if (hasUnderline) TextDecoration.Underline else TextDecoration.None }
-                else if (hasUnderline) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.LineThrough
-                onUpdateStyle(currentStyle.copy(textDecoration = next, fontFamily = currentStyle.fontFamily)); onApplyToSelection()
-            },
-            onInsertTextBox = { Timber.tag("PdfTextBoxDebug").d("Dock: Insert Text Box icon clicked"); onInsertTextBox() },
-            showInsertTextBox = showInsertTextBox,
+            onUnderlineClick = { onUpdateStyle(currentStyle.copy(textDecoration = decorations(!isUnderline, isStrike))) },
+            onStrikethroughClick = { onUpdateStyle(currentStyle.copy(textDecoration = decorations(isUnderline, !isStrike))) },
+            onInsertTextBox = {},
+            showInsertTextBox = false,
             dockLocation = dockLocation,
             isVertical = isVertical,
             spinEnabled = spinEnabled,
@@ -330,65 +237,25 @@ fun TextAnnotationDock(
             },
             alignmentPopup = {
                 if (dockState.popup == ActivePopup.ALIGNMENT && paragraphState != null) {
-                    if (isVertical) {
-                        DockSideBubblePopup(onDismissRequest = dockState::dismiss,
-                            offsetX = sidePopupOffsetX ?: 0.dp,
-                            alignment = sidePopupAlignment ?: Alignment.TopCenter,
-                            focusable = false) {
-                            SharedPdfTextDockAlignmentPopupContent(
-                                selected = paragraphState.alignment,
-                                alignLeftPainter = painterResource(R.drawable.format_align_left),
-                                alignCenterPainter = painterResource(R.drawable.format_align_center),
-                                alignRightPainter = painterResource(R.drawable.format_align_right),
-                                alignLeftDescription = stringResource(R.string.content_desc_align_left),
-                                alignCenterDescription = stringResource(R.string.content_desc_align_center),
-                                alignRightDescription = stringResource(R.string.content_desc_align_right),
-                                onSelected = { onAlignmentSelected(it); dockState.dismiss() },
-                            )
-                        }
-                    } else {
-                        DockBubblePopup(onDismissRequest = dockState::dismiss,
-                            offsetY = if (popupsBelowBar) 55.dp else (-55).dp,
-                            alignment = if (popupsBelowBar) Alignment.BottomCenter else Alignment.TopCenter,
-                            focusable = false) {
-                            SharedPdfTextDockAlignmentPopupContent(
-                                selected = paragraphState.alignment,
-                                alignLeftPainter = painterResource(R.drawable.format_align_left),
-                                alignCenterPainter = painterResource(R.drawable.format_align_center),
-                                alignRightPainter = painterResource(R.drawable.format_align_right),
-                                alignLeftDescription = stringResource(R.string.content_desc_align_left),
-                                alignCenterDescription = stringResource(R.string.content_desc_align_center),
-                                alignRightDescription = stringResource(R.string.content_desc_align_right),
-                                onSelected = { onAlignmentSelected(it); dockState.dismiss() },
-                            )
-                        }
+                    anchor.Popup(dockState::dismiss) {
+                        SharedPdfTextDockAlignmentPopupContent(
+                            selected = paragraphState.alignment,
+                            alignLeftPainter = painterResource(R.drawable.format_align_left),
+                            alignCenterPainter = painterResource(R.drawable.format_align_center),
+                            alignRightPainter = painterResource(R.drawable.format_align_right),
+                            alignLeftDescription = stringResource(R.string.content_desc_align_left),
+                            alignCenterDescription = stringResource(R.string.content_desc_align_center),
+                            alignRightDescription = stringResource(R.string.content_desc_align_right),
+                            onSelected = { onAlignmentSelected(it); dockState.dismiss() },
+                        )
                     }
                 }
             },
-            textColorIndicator = { color ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy((-3).dp, Alignment.CenterVertically)) {
-                    Text("A", color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-                    Box(Modifier.width(16.dp).height(2.dp).background(color))
-                }
-            },
+            textColorIndicator = { DockColorIndicator(it) },
             fontSizePopup = {
                 if (dockState.popup == ActivePopup.FONT_SIZE) {
-                    if (isVertical) {
-                        DockSideBubblePopup(onDismissRequest = dockState::dismiss,
-                            offsetX = sidePopupOffsetX ?: 0.dp,
-                            alignment = sidePopupAlignment ?: Alignment.TopCenter,
-                            focusable = false) {
-                            TextDockFontSizeList(currentStyle, onUpdateStyle, onApplyToSelection, dockState::dismiss)
-                        }
-                    } else {
-                        DockBubblePopup(onDismissRequest = dockState::dismiss,
-                            offsetY = if (popupsBelowBar) 55.dp else (-55).dp,
-                            alignment = if (popupsBelowBar) Alignment.BottomCenter else Alignment.TopCenter,
-                            focusable = false) {
-                            TextDockFontSizeList(currentStyle, onUpdateStyle, onApplyToSelection, dockState::dismiss)
-                        }
+                    anchor.Popup(dockState::dismiss) {
+                        TextDockFontSizeList(currentStyle, onUpdateStyle, dockState::dismiss)
                     }
                 }
             },
@@ -396,11 +263,133 @@ fun TextAnnotationDock(
     }
 }
 
+private class DockPopupAnchor(
+    dockLocation: DockLocation,
+    private val vertical: Boolean,
+    private val below: Boolean,
+) {
+    val sideAlignment = when (dockLocation) {
+        DockLocation.LEFT -> Alignment.CenterStart
+        DockLocation.RIGHT -> Alignment.CenterEnd
+        else -> null
+    }
+    val sideOffset = when (dockLocation) {
+        DockLocation.LEFT -> SharedPdfSideWheelWidth + 8.dp
+        DockLocation.RIGHT -> -(SharedPdfSideWheelWidth + 8.dp)
+        else -> null
+    }
+    @Composable
+    fun Popup(dismiss: () -> Unit, content: @Composable () -> Unit) {
+        if (vertical) {
+            DockSideBubblePopup(onDismissRequest = dismiss, offsetX = sideOffset ?: 0.dp,
+                alignment = sideAlignment ?: Alignment.TopCenter, focusable = false, content = content)
+        } else {
+            DockBubblePopup(onDismissRequest = dismiss, offsetY = if (below) 55.dp else (-55).dp,
+                alignment = if (below) Alignment.BottomCenter else Alignment.TopCenter, focusable = false, content = content)
+        }
+    }
+}
+
+@Composable
+private fun DockFonts(
+    customFonts: List<CustomFontEntity>,
+    currentFontName: String?,
+    onImportFont: (android.net.Uri) -> Unit,
+    onFontSelected: (String, String?) -> Unit,
+    dockState: io.github.fpqc.doxa.shared.pdf.PdfTextDockState,
+) {
+    val fontPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = { uri -> uri?.let { onImportFont(it) } }
+    )
+    SharedPdfTextDockFontPanel(
+        presetsLabel = stringResource(R.string.tab_presets), importedLabel = stringResource(R.string.tab_imported),
+        importLabel = stringResource(R.string.action_import), noImportedFontsLabel = stringResource(R.string.msg_no_fonts_imported),
+        onImportClick = { fontPickerLauncher.launch(supportedFontMimeTypes()) },
+        hasImportedFonts = customFonts.isNotEmpty(),
+        presetContent = {
+            LazyColumn {
+                item { FontItem(stringResource(R.string.font_default_system), currentFontName == "Default" || currentFontName == null, FontFamily.Default) {
+                    onFontSelected("Default", null); dockState.dismiss()
+                } }
+                items(io.github.fpqc.doxa.epubreader.ReaderFont.entries.toTypedArray()) { font ->
+                    if (font == io.github.fpqc.doxa.epubreader.ReaderFont.ORIGINAL) return@items
+                    FontItem(font.displayName, currentFontName == font.displayName,
+                        io.github.fpqc.doxa.epubreader.getComposeFontFamily(font, null, LocalContext.current.assets)) {
+                        onFontSelected(font.displayName, androidPdfTextDockBuiltInFontPath(font.displayName)); dockState.dismiss()
+                    }
+                }
+            }
+        },
+        importedContent = {
+            LazyColumn { items(customFonts) { font ->
+                val family = remember(font.path) { try { FontFamily(Font(File(font.path))) } catch (_: Exception) { FontFamily.Default } }
+                FontItem(font.displayName, currentFontName == font.displayName, family) { onFontSelected(font.displayName, font.path); dockState.dismiss() }
+            } }
+        },
+    )
+}
+
+@Composable
+private fun DockColorIndicator(color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy((-3).dp, Alignment.CenterVertically)) {
+        Text("A", color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+        Box(Modifier.width(16.dp).height(2.dp).background(color))
+    }
+}
+
+@Composable
+private fun dockPopupLabels() = SharedPdfTextDockPopupLabels(
+    fontColor = stringResource(R.string.label_font_color),
+    highlightColor = stringResource(R.string.label_highlight_color),
+    close = stringResource(R.string.action_close),
+    spectrum = SharedPdfTextDockColorPickerLabels(
+        back = stringResource(R.string.action_back), spectrum = stringResource(R.string.label_spectrum),
+        hex = stringResource(R.string.theme_color_hex), red = stringResource(R.string.color_r),
+        green = stringResource(R.string.color_g), blue = stringResource(R.string.color_b), done = stringResource(R.string.action_done),
+    ),
+)
+
+@Composable
+private fun dockBarLabels() = SharedPdfTextDockBarLabels(
+    selectFontFamily = stringResource(R.string.content_desc_select_font_family),
+    selectFontSize = stringResource(R.string.content_desc_select_font_size),
+    fontBackground = stringResource(R.string.content_desc_font_background),
+    bold = stringResource(R.string.content_desc_bold),
+    italic = stringResource(R.string.content_desc_italic),
+    underline = stringResource(R.string.content_desc_underline),
+    strikethrough = stringResource(R.string.content_desc_strikethrough),
+    insertTextBox = stringResource(R.string.content_desc_insert_text_box),
+    numberedList = stringResource(R.string.content_desc_numbered_list),
+    bulletedList = stringResource(R.string.content_desc_bulleted_list),
+    textAlignment = stringResource(R.string.content_desc_text_alignment),
+    alignLeft = stringResource(R.string.content_desc_align_left),
+    alignCenter = stringResource(R.string.content_desc_align_center),
+    alignRight = stringResource(R.string.content_desc_align_right),
+)
+
+@Composable
+private fun dockBarPainters() = SharedPdfTextDockBarPainters(
+    fonts = painterResource(R.drawable.fonts),
+    background = painterResource(R.drawable.font_background),
+    bold = painterResource(R.drawable.format_bold),
+    italic = painterResource(R.drawable.format_italic),
+    underline = painterResource(R.drawable.format_underlined),
+    strikethrough = painterResource(R.drawable.format_strikethrough),
+    textBox = painterResource(R.drawable.text_box),
+    numberedList = painterResource(R.drawable.format_list_numbered),
+    bulletedList = painterResource(R.drawable.list),
+    alignLeft = painterResource(R.drawable.format_align_left),
+    alignCenter = painterResource(R.drawable.format_align_center),
+    alignRight = painterResource(R.drawable.format_align_right),
+)
+
 @Composable
 private fun TextDockFontSizeList(
     currentStyle: SpanStyle,
     onUpdateStyle: (SpanStyle) -> Unit,
-    onApplyToSelection: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val fontSizes = AndroidPdfTextDockFontSizes
@@ -408,7 +397,7 @@ private fun TextDockFontSizeList(
         items(fontSizes) { size ->
             val selected = currentStyle.fontSize == size
             Box(Modifier.fillMaxWidth().clickable {
-                onUpdateStyle(currentStyle.copy(fontSize = size, fontFamily = currentStyle.fontFamily)); onApplyToSelection(); onDismiss()
+                onUpdateStyle(currentStyle.copy(fontSize = size, fontFamily = currentStyle.fontFamily)); onDismiss()
             }.background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .1f) else Color.Transparent).padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center) {
                 Text(size.value.toInt().toString(), style = MaterialTheme.typography.bodyMedium,

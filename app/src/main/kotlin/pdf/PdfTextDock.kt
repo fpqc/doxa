@@ -332,7 +332,7 @@ private fun textDockGesture(
     }
 }
 
-private fun decorations(underline: Boolean, strike: Boolean): TextDecoration = when {
+internal fun decorations(underline: Boolean, strike: Boolean): TextDecoration = when {
     underline && strike -> TextDecoration.Underline + TextDecoration.LineThrough
     underline -> TextDecoration.Underline
     strike -> TextDecoration.LineThrough
@@ -356,7 +356,6 @@ private fun TextDockControls(
     val penPalette = surfaceState.penPalette
     val annotationSettingsRepo = surfaceState.annotationSettingsRepo
     val toolSettings = surfaceState.toolSettings
-    val onInsertTextBox = surfaceState.onInsertTextBox
     val customFonts = surfaceState.customFonts
     val currentDensity = LocalDensity.current
     // Page rich text is retired: the dock edits text boxes only. With no
@@ -379,11 +378,9 @@ private fun TextDockControls(
         onUpdateStyle = { newStyle ->
             surfaceState.applyDockStyle(newStyle, currentDensity, boxMaxWidthFloat)
         },
-        onApplyToSelection = {},
         onPopupStateChange = { isVisible ->
             richTextController.showCursorOverride = !isVisible
         },
-        onInsertTextBox = onInsertTextBox,
         bottomDockPadding = 0.dp,
         customFonts = customFonts,
         onImportFont = viewModel::importFont,
@@ -408,8 +405,6 @@ private fun TextDockControls(
         onAlignmentSelected = { align ->
             surfaceState.textBoxSurfaceState.applyTextBoxAlignment(textBoxes, selectedTextBoxId, align)
         },
-        // Page editor retired: boxes are created by tapping the page.
-        showInsertTextBox = false,
     )
 }
 
