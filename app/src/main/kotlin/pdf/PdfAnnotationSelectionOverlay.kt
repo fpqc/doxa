@@ -398,96 +398,9 @@ private fun PdfSelectionStylePanel(
             activeColor = selectedColor ?: Color.White,
         )
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                selectionPalette.take(6).forEachIndexed { index, paletteColor ->
-                    val dotColor = paletteColor.copy(alpha = 1f)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                            .clickable { onPaletteColorPicked(dotColor) },
-                    ) {
-                        if (index == selectedIndex) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = if (dotColor.luminance() > 0.5f) Color.Black else Color.White,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(28.dp)
-                    .background(Color.White.copy(alpha = 0.15f))
-            )
-            Spacer(Modifier.width(16.dp))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .then(readerColorWheelBackground())
-                    .clickable { showSpectrum = true },
-                content = {},
-            )
-        }
+        SelectionPalette(selectionPalette, selectedIndex, onPaletteColorPicked) { showSpectrum = true }
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onCancel)
-                    .padding(vertical = 8.dp),
-            ) {
-                Text(
-                    text = "Cancel",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(24.dp)
-                    .background(Color.White.copy(alpha = 0.25f))
-            )
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onDone)
-                    .padding(vertical = 8.dp),
-            ) {
-                Text(
-                    text = "Done",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
+        StyleActions(onCancel, onDone)
     }
     if (showSpectrum) {
         SharedHsvColorPickerDialog(
@@ -508,5 +421,107 @@ private fun PdfSelectionStylePanel(
                 showSpectrum = false
             },
         )
+    }
+}
+
+@Composable
+private fun SelectionPalette(
+    selectionPalette: List<Color>,
+    selectedIndex: Int,
+    onPaletteColorPicked: (Color) -> Unit,
+    openSpectrum: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            selectionPalette.take(6).forEachIndexed { index, paletteColor ->
+                val dotColor = paletteColor.copy(alpha = 1f)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                        .clickable { onPaletteColorPicked(dotColor) },
+                ) {
+                    if (index == selectedIndex) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = if (dotColor.luminance() > 0.5f) Color.Black else Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(28.dp)
+                .background(Color.White.copy(alpha = 0.15f))
+        )
+        Spacer(Modifier.width(16.dp))
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .then(readerColorWheelBackground())
+                .clickable(onClick = openSpectrum),
+            content = {},
+        )
+    }
+}
+
+@Composable
+private fun StyleActions(onCancel: () -> Unit, onDone: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onCancel)
+                .padding(vertical = 8.dp),
+        ) {
+            Text(
+                text = "Cancel",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(24.dp)
+                .background(Color.White.copy(alpha = 0.25f))
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onDone)
+                .padding(vertical = 8.dp),
+        ) {
+            Text(
+                text = "Done",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }
