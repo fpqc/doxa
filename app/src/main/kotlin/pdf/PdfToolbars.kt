@@ -421,6 +421,189 @@ fun PdfJumpHistoryBar(
 }
 
 @Composable
+private fun PdfToolbarButton(
+    tool: PdfReaderTool,
+    top: Boolean,
+    isScrollLocked: Boolean,
+    isEditMode: Boolean,
+    isTtsSessionActive: Boolean,
+    isSliderActive: Boolean,
+    onOpenSplit: (() -> Unit)?,
+    onShowThemePanel: () -> Unit,
+    onShowBrightnessControl: () -> Unit,
+    onToggleScrollLock: () -> Unit,
+    onShowDictionarySettings: () -> Unit,
+    onShowScreenOrientation: () -> Unit,
+    onShowSlider: () -> Unit,
+    onShowToc: () -> Unit,
+    onSearchClick: () -> Unit,
+    onToggleHighlights: () -> Unit,
+    onShowAiHub: () -> Unit,
+    onToggleEditMode: () -> Unit,
+    onToggleTts: () -> Unit,
+    isTtsPlayingOrLoading: Boolean,
+    showAllTextHighlights: Boolean,
+    isHighlightingLoading: Boolean,
+) {
+    when (tool) {
+        PdfReaderTool.THEME -> TooltipIconButton(
+            text = stringResource(R.string.tooltip_theme),
+            description = stringResource(R.string.tooltip_theme_desc),
+            onClick = onShowThemePanel
+        ) {
+            Icon(painterResource(id = R.drawable.palette), contentDescription = stringResource(R.string.tooltip_theme_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PdfReaderTool.BRIGHTNESS -> TooltipIconButton(
+            text = stringResource(R.string.reader_brightness_title),
+            description = stringResource(R.string.reader_brightness_system_desc),
+            onClick = onShowBrightnessControl
+        ) {
+            Icon(painterResource(id = R.drawable.contrast), contentDescription = stringResource(R.string.reader_brightness_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PdfReaderTool.LOCK_PANNING -> PdfLockPanningButton(top, isScrollLocked, onToggleScrollLock)
+        PdfReaderTool.DICTIONARY -> TooltipIconButton(
+            text = stringResource(R.string.tooltip_dictionary),
+            description = stringResource(R.string.tooltip_dictionary_desc),
+            onClick = onShowDictionarySettings
+        ) {
+            Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PdfReaderTool.SPLIT_VIEW -> PdfSplitViewButton(onOpenSplit)
+        PdfReaderTool.SLIDER -> PdfSliderButton(isSliderActive, onShowSlider, isTtsPlayingOrLoading)
+        PdfReaderTool.TOC -> TooltipIconButton(
+            text = stringResource(R.string.tooltip_toc),
+            description = stringResource(R.string.tooltip_toc_desc),
+            onClick = onShowToc,
+            enabled = !isTtsPlayingOrLoading,
+            modifier = if (top) Modifier else Modifier.testTag("TocButton"),
+        ) {
+            Icon(SharedReaderIcons.Chapters, contentDescription = stringResource(R.string.content_desc_table_of_contents))
+        }
+        PdfReaderTool.SEARCH -> TooltipIconButton(
+            text = stringResource(R.string.tooltip_search),
+            description = stringResource(R.string.tooltip_search_desc),
+            onClick = onSearchClick,
+            enabled = !isTtsPlayingOrLoading,
+            modifier = if (top) Modifier else Modifier.testTag("SearchButton"),
+        ) {
+            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
+        }
+        PdfReaderTool.HIGHLIGHT_ALL -> PdfHighlightAllButton(onToggleHighlights, showAllTextHighlights, isHighlightingLoading)
+        PdfReaderTool.AI_FEATURES -> PdfAiFeaturesButton(onShowAiHub)
+        PdfReaderTool.EDIT_MODE -> PdfEditModeButton(isEditMode, onToggleEditMode)
+        PdfReaderTool.TTS_CONTROLS -> PdfTtsControlsButton(isTtsSessionActive, onToggleTts)
+        PdfReaderTool.SCREEN_ORIENTATION -> TooltipIconButton(
+            text = stringResource(R.string.menu_screen_orientation),
+            description = stringResource(R.string.visual_options_screen_orientation_desc),
+            onClick = onShowScreenOrientation
+        ) {
+            Icon(Icons.Default.ScreenRotation, contentDescription = stringResource(R.string.menu_screen_orientation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun PdfLockPanningButton(top: Boolean, isScrollLocked: Boolean, onToggleScrollLock: () -> Unit) {
+    TooltipIconButton(
+        text = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
+        description = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan_desc) else stringResource(R.string.tooltip_lock_pan_desc),
+        onClick = onToggleScrollLock,
+        active = top && isScrollLocked,
+    ) {
+        Icon(
+            if (isScrollLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+            contentDescription = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
+            tint = if (top && isScrollLocked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun PdfSplitViewButton(onOpenSplit: (() -> Unit)?) {
+    if (onOpenSplit != null) {
+        TooltipIconButton(
+            text = stringResource(R.string.pdf_split_reader_open),
+            description = stringResource(R.string.pdf_split_reader_open_desc),
+            onClick = onOpenSplit,
+        ) {
+            Icon(
+                painterResource(id = R.drawable.splitscreen_portrait),
+                contentDescription = stringResource(R.string.pdf_split_reader_open_desc),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun PdfSliderButton(isSliderActive: Boolean, onShowSlider: () -> Unit, isTtsPlayingOrLoading: Boolean) {
+    TooltipIconButton(
+        active = isSliderActive,
+        text = stringResource(R.string.tooltip_slider),
+        description = stringResource(R.string.tooltip_slider_desc),
+        onClick = onShowSlider,
+        enabled = !isTtsPlayingOrLoading
+    ) {
+        Icon(
+            painterResource(id = R.drawable.slider),
+            contentDescription = stringResource(R.string.content_desc_navigate_slider),
+            tint = if (isSliderActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun PdfHighlightAllButton(onToggleHighlights: () -> Unit, showAllTextHighlights: Boolean, isHighlightingLoading: Boolean) {
+    TooltipIconButton(
+        active = showAllTextHighlights,
+        text = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off) else stringResource(R.string.tooltip_highlights),
+        description = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off_desc) else stringResource(R.string.tooltip_highlights_desc),
+        onClick = onToggleHighlights
+    ) {
+        if (isHighlightingLoading) CircularProgressIndicator(Modifier.size(24.dp))
+        else Icon(painterResource(id = R.drawable.highlight_text), contentDescription = stringResource(R.string.content_desc_highlight_all_text), tint = if (showAllTextHighlights) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PdfAiFeaturesButton(onShowAiHub: () -> Unit) {
+    if (areReaderAiFeaturesEnabled(LocalContext.current)) {
+        TooltipIconButton(
+            text = stringResource(R.string.tooltip_ai),
+            description = stringResource(R.string.tooltip_ai_desc),
+            onClick = onShowAiHub
+        ) {
+            Icon(painterResource(id = R.drawable.ai), contentDescription = stringResource(R.string.tooltip_ai))
+        }
+    }
+}
+
+@Composable
+private fun PdfEditModeButton(isEditMode: Boolean, onToggleEditMode: () -> Unit) {
+    TooltipIconButton(
+        active = isEditMode,
+        text = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit) else stringResource(R.string.tooltip_edit_mode),
+        description = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit_desc) else stringResource(R.string.tooltip_edit_mode_desc),
+        onClick = onToggleEditMode
+    ) {
+        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.content_desc_toggle_editing_mode), tint = if (isEditMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PdfTtsControlsButton(isTtsSessionActive: Boolean, onToggleTts: () -> Unit) {
+    TooltipIconButton(
+        active = isTtsSessionActive,
+        text = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop) else stringResource(R.string.tooltip_tts_start),
+        description = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop_desc) else stringResource(R.string.tooltip_tts_start_desc),
+        onClick = onToggleTts
+    ) {
+        Icon(if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech), contentDescription = if (isTtsSessionActive) stringResource(R.string.content_desc_stop_tts) else stringResource(R.string.content_desc_start_tts), tint = if (isTtsSessionActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 fun PdfBottomBar(
     modifier: Modifier = Modifier,
     showStandardBars: Boolean,
@@ -477,126 +660,14 @@ fun PdfBottomBar(
                     placement = io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement.BOTTOM,
                 )
                     .forEach { tool ->
-                        when (tool) {
-                            PdfReaderTool.THEME -> TooltipIconButton(
-                                text = stringResource(R.string.tooltip_theme),
-                                description = stringResource(R.string.tooltip_theme_desc),
-                                onClick = onShowThemePanel
-                            ) {
-                                Icon(painterResource(id = R.drawable.palette), contentDescription = stringResource(R.string.tooltip_theme_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.BRIGHTNESS -> TooltipIconButton(
-                                text = stringResource(R.string.reader_brightness_title),
-                                description = stringResource(R.string.reader_brightness_system_desc),
-                                onClick = onShowBrightnessControl
-                            ) {
-                                Icon(painterResource(id = R.drawable.contrast), contentDescription = stringResource(R.string.reader_brightness_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.LOCK_PANNING -> TooltipIconButton(
-                                text = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                                description = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan_desc) else stringResource(R.string.tooltip_lock_pan_desc),
-                                onClick = onToggleScrollLock
-                            ) {
-                                Icon(
-                                    imageVector = if (isScrollLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                    contentDescription = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            PdfReaderTool.DICTIONARY -> TooltipIconButton(
-                                text = stringResource(R.string.tooltip_dictionary),
-                                description = stringResource(R.string.tooltip_dictionary_desc),
-                                onClick = onShowDictionarySettings
-                            ) {
-                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
-                                TooltipIconButton(
-                                    text = stringResource(R.string.pdf_split_reader_open),
-                                    description = stringResource(R.string.pdf_split_reader_open_desc),
-                                    onClick = onOpenSplit,
-                                ) {
-                                    Icon(
-                                        painterResource(id = R.drawable.splitscreen_portrait),
-                                        contentDescription = stringResource(R.string.pdf_split_reader_open_desc),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            PdfReaderTool.SLIDER -> TooltipIconButton(
-											active = isSliderActive,
-                                text = stringResource(R.string.tooltip_slider),
-                                description = stringResource(R.string.tooltip_slider_desc),
-                                onClick = onShowSlider,
-                                enabled = !isTtsPlayingOrLoading
-                            ) {
-                                Icon(
-                                    painterResource(id = R.drawable.slider),
-                                    contentDescription = stringResource(R.string.content_desc_navigate_slider),
-                                    tint = if (isSliderActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            PdfReaderTool.TOC -> TooltipIconButton(
-                                text = stringResource(R.string.tooltip_toc),
-                                description = stringResource(R.string.tooltip_toc_desc),
-                                onClick = onShowToc,
-                                enabled = !isTtsPlayingOrLoading,
-                                modifier = Modifier.testTag("TocButton")
-                            ) {
-                                Icon(SharedReaderIcons.Chapters, contentDescription = stringResource(R.string.content_desc_table_of_contents))
-                            }
-                            PdfReaderTool.SEARCH -> TooltipIconButton(
-                                text = stringResource(R.string.tooltip_search),
-                                description = stringResource(R.string.tooltip_search_desc),
-                                onClick = onSearchClick,
-                                enabled = !isTtsPlayingOrLoading,
-                                modifier = Modifier.testTag("SearchButton")
-                            ) {
-                                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
-                            }
-                            PdfReaderTool.HIGHLIGHT_ALL -> TooltipIconButton(
-											active = showAllTextHighlights,
-                                text = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off) else stringResource(R.string.tooltip_highlights),
-                                description = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off_desc) else stringResource(R.string.tooltip_highlights_desc),
-                                onClick = onToggleHighlights
-                            ) {
-                                if (isHighlightingLoading) CircularProgressIndicator(Modifier.size(24.dp))
-                                else Icon(painterResource(id = R.drawable.highlight_text), contentDescription = stringResource(R.string.content_desc_highlight_all_text), tint = if (showAllTextHighlights) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.AI_FEATURES -> if (areReaderAiFeaturesEnabled(LocalContext.current)) {
-                                TooltipIconButton(
-                                    text = stringResource(R.string.tooltip_ai),
-                                    description = stringResource(R.string.tooltip_ai_desc),
-                                    onClick = onShowAiHub
-                                ) {
-                                    Icon(painterResource(id = R.drawable.ai), contentDescription = stringResource(R.string.tooltip_ai))
-                                }
-                            }
-                            PdfReaderTool.EDIT_MODE -> TooltipIconButton(
-											active = isEditMode,
-                                text = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit) else stringResource(R.string.tooltip_edit_mode),
-                                description = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit_desc) else stringResource(R.string.tooltip_edit_mode_desc),
-                                onClick = onToggleEditMode
-                            ) {
-                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.content_desc_toggle_editing_mode), tint = if (isEditMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.TTS_CONTROLS -> TooltipIconButton(
-											active = isTtsSessionActive,
-                                text = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop) else stringResource(R.string.tooltip_tts_start),
-                                description = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop_desc) else stringResource(R.string.tooltip_tts_start_desc),
-                                onClick = onToggleTts
-                            ) {
-                                Icon(if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech), contentDescription = if (isTtsSessionActive) stringResource(R.string.content_desc_stop_tts) else stringResource(R.string.content_desc_start_tts), tint = if (isTtsSessionActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            PdfReaderTool.SCREEN_ORIENTATION -> TooltipIconButton(
-                                text = stringResource(R.string.menu_screen_orientation),
-                                description = stringResource(R.string.visual_options_screen_orientation_desc),
-                                onClick = onShowScreenOrientation
-                            ) {
-                                Icon(Icons.Default.ScreenRotation, contentDescription = stringResource(R.string.menu_screen_orientation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            else -> Unit
-                        }
+                        PdfToolbarButton(
+                            tool, false,
+                            isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
+                            onOpenSplit, onShowThemePanel, onShowBrightnessControl, onToggleScrollLock,
+                            onShowDictionarySettings, onShowScreenOrientation, onShowSlider, onShowToc,
+                            onSearchClick, onToggleHighlights, onShowAiHub, onToggleEditMode,
+                            onToggleTts, isTtsPlayingOrLoading, showAllTextHighlights, isHighlightingLoading,
+                        )
                     }
 
                 if (BuildConfig.IS_PRO && showBubbleZoom) {
@@ -666,125 +737,14 @@ private fun RowScope.PdfToolbarStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             topToolbarTools.forEach { tool ->
-                when (tool) {
-                    PdfReaderTool.THEME -> TooltipIconButton(
-                        text = stringResource(R.string.tooltip_theme),
-                        description = stringResource(R.string.tooltip_theme_desc),
-                        onClick = onShowThemePanel
-                    ) {
-                        Icon(painterResource(id = R.drawable.palette), contentDescription = stringResource(R.string.tooltip_theme_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.BRIGHTNESS -> TooltipIconButton(
-                        text = stringResource(R.string.reader_brightness_title),
-                        description = stringResource(R.string.reader_brightness_system_desc),
-                        onClick = onShowBrightnessControl
-                    ) {
-                        Icon(painterResource(id = R.drawable.contrast), contentDescription = stringResource(R.string.reader_brightness_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.LOCK_PANNING -> TooltipIconButton(
-                        text = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                        description = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan_desc) else stringResource(R.string.tooltip_lock_pan_desc),
-                        onClick = onToggleScrollLock,
-                        active = isScrollLocked,
-                    ) {
-                        Icon(
-                            if (isScrollLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                            contentDescription = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                            tint = if (isScrollLocked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    PdfReaderTool.DICTIONARY -> TooltipIconButton(
-                        text = stringResource(R.string.tooltip_dictionary),
-                        description = stringResource(R.string.tooltip_dictionary_desc),
-                        onClick = onShowDictionarySettings
-                    ) {
-                        Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
-                        TooltipIconButton(
-                            text = stringResource(R.string.pdf_split_reader_open),
-                            description = stringResource(R.string.pdf_split_reader_open_desc),
-                            onClick = onOpenSplit,
-                        ) {
-                            Icon(
-                                painterResource(id = R.drawable.splitscreen_portrait),
-                                contentDescription = stringResource(R.string.pdf_split_reader_open_desc),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    PdfReaderTool.SLIDER -> TooltipIconButton(
-                    active = isSliderActive,
-                        text = stringResource(R.string.tooltip_slider),
-                        description = stringResource(R.string.tooltip_slider_desc),
-                        onClick = onShowSlider,
-                        enabled = !isTtsPlayingOrLoading
-                    ) {
-                        Icon(
-                            painterResource(id = R.drawable.slider),
-                            contentDescription = stringResource(R.string.content_desc_navigate_slider),
-                            tint = if (isSliderActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    PdfReaderTool.TOC -> TooltipIconButton(
-                        text = stringResource(R.string.tooltip_toc),
-                        description = stringResource(R.string.tooltip_toc_desc),
-                        onClick = onShowToc,
-                        enabled = !isTtsPlayingOrLoading
-                    ) {
-                        Icon(SharedReaderIcons.Chapters, contentDescription = stringResource(R.string.content_desc_table_of_contents))
-                    }
-                    PdfReaderTool.SEARCH -> TooltipIconButton(
-                        text = stringResource(R.string.tooltip_search),
-                        description = stringResource(R.string.tooltip_search_desc),
-                        onClick = onSearchClick,
-                        enabled = !isTtsPlayingOrLoading
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
-                    }
-                    PdfReaderTool.HIGHLIGHT_ALL -> TooltipIconButton(
-                    active = showAllTextHighlights,
-                        text = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off) else stringResource(R.string.tooltip_highlights),
-                        description = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off_desc) else stringResource(R.string.tooltip_highlights_desc),
-                        onClick = onToggleHighlights
-                    ) {
-                        if (isHighlightingLoading) CircularProgressIndicator(Modifier.size(24.dp))
-                        else Icon(painterResource(id = R.drawable.highlight_text), contentDescription = stringResource(R.string.content_desc_highlight_all_text), tint = if (showAllTextHighlights) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.AI_FEATURES -> if (areReaderAiFeaturesEnabled(LocalContext.current)) {
-                        TooltipIconButton(
-                            text = stringResource(R.string.tooltip_ai),
-                            description = stringResource(R.string.tooltip_ai_desc),
-                            onClick = onShowAiHub
-                        ) {
-                            Icon(painterResource(id = R.drawable.ai), contentDescription = stringResource(R.string.tooltip_ai))
-                        }
-                    }
-                    PdfReaderTool.EDIT_MODE -> TooltipIconButton(
-                    active = isEditMode,
-                        text = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit) else stringResource(R.string.tooltip_edit_mode),
-                        description = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit_desc) else stringResource(R.string.tooltip_edit_mode_desc),
-                        onClick = onToggleEditMode
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.content_desc_toggle_editing_mode), tint = if (isEditMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.TTS_CONTROLS -> TooltipIconButton(
-                    active = isTtsSessionActive,
-                        text = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop) else stringResource(R.string.tooltip_tts_start),
-                        description = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop_desc) else stringResource(R.string.tooltip_tts_start_desc),
-                        onClick = onToggleTts
-                    ) {
-                        Icon(if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech), contentDescription = if (isTtsSessionActive) stringResource(R.string.content_desc_stop_tts) else stringResource(R.string.content_desc_start_tts), tint = if (isTtsSessionActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    PdfReaderTool.SCREEN_ORIENTATION -> TooltipIconButton(
-                        text = stringResource(R.string.menu_screen_orientation),
-                        description = stringResource(R.string.visual_options_screen_orientation_desc),
-                        onClick = onShowScreenOrientation
-                    ) {
-                        Icon(Icons.Default.ScreenRotation, contentDescription = stringResource(R.string.menu_screen_orientation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    else -> Unit
-                }
+                PdfToolbarButton(
+                    tool, true,
+                    isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
+                    onOpenSplit, onShowThemePanel, onShowBrightnessControl, onToggleScrollLock,
+                    onShowDictionarySettings, onShowScreenOrientation, onShowSlider, onShowToc,
+                    onSearchClick, onToggleHighlights, onShowAiHub, onToggleEditMode,
+                    onToggleTts, isTtsPlayingOrLoading, showAllTextHighlights, isHighlightingLoading,
+                )
             }
 
             if (includeDebugActions) {
