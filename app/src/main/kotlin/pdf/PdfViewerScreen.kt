@@ -230,7 +230,6 @@ import io.github.fpqc.doxa.rememberReaderSliderVisibility
 import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.logCloudAnnotationSyncTrace
 import io.github.fpqc.doxa.ml.SpeechBubble
-import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.pdf.data.AnnotationSettingsRepository
 import io.github.fpqc.doxa.pdf.data.AnnotationToolSettings
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
@@ -302,7 +301,6 @@ import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
 import io.github.fpqc.doxa.tts.rememberTtsController
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
-import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -2961,7 +2959,6 @@ private fun rememberPdfSpeechContinuation(
     displayPageToPdfPage: (Int) -> Int?,
     pdfPageToDisplayPage: (Int) -> Int?,
 ): PdfSpeechAdvance {
-    val activity = inputs.activity
     val context = inputs.context
     val coroutineScope = rememberCoroutineScope()
     var displayMode by inputs.displayMode
@@ -2979,7 +2976,7 @@ private fun rememberPdfSpeechContinuation(
     var totalPages by surfaceState.totalPages
     val pagerState = surfaceState.pagerState
 
-    var ttsPageData by remember { mutableStateOf<TtsPageData?>(null) }
+    var ttsPageData by remember { mutableStateOf<PdfSpeechPage?>(null) }
     var ttsDisplayPageIndex by remember { mutableStateOf<Int?>(null) }
     var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
 
@@ -3011,24 +3008,9 @@ private fun rememberPdfSpeechContinuation(
                     advance.reveal(slot, pagerState.settledPage) { pagerState.animateScrollToPage(it) }
                     if (!ReaderSpeechRequests.valid(request) || pagerState.settledPage != slot) return@prepare
                 }
-                // PDFium highlights use offsets in the original, untrimmed text.
-                val rawPageText = try {
-                    withContext(Dispatchers.IO) {
-                        pdfDocument?.openPage(pageToRead)?.use { page ->
-                            page.openTextPage().use { text ->
-                                val count = text.textPageCountChars()
-                                if (count > 0) text.textPageGetText(0, count) else null
-                            }
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.e(e, "TTS: Error extracting text via Pdfium for page $pageToRead")
-                    null
-                }
+                val prepared = pdfDocument?.readSpeechPage(pageToRead, startCharIndex.takeUnless { skipped })
                 if (!ReaderSpeechRequests.valid(request)) return@prepare
-                if (rawPageText.isNullOrBlank()) {
+                if (prepared == null) {
                     val next = nextPdfSpeechPage(pageToRead, null, totalPages, displayPageToPdfPage, pdfPageToDisplayPage)
                     if (next == null) {
                         ttsController.stop()
@@ -3038,65 +3020,23 @@ private fun rememberPdfSpeechContinuation(
                     skipped = true
                     continue
                 }
-                val processedText = preprocessTextForTts(rawPageText)
-                ttsPageData = TtsPageData(pageToRead, processedText)
+                ttsPageData = prepared
                 ttsDisplayPageIndex = displayPageForTts
-
-                val cleanStartIndex = if (!skipped && startCharIndex != null && startCharIndex >= 0) {
-                    val mappedIndex = processedText.indexMap.indexOfFirst { it >= startCharIndex }
-                    if (mappedIndex >= 0) mappedIndex else processedText.cleanText.lastIndex.coerceAtLeast(0)
-                } else {
-                    0
-                }
-
-                val chunks = splitTextIntoChunks(processedText.cleanText)
-                val chunkStartOffsets = mutableListOf<Int>()
-                var searchIndex = 0
-                chunks.forEach { chunk ->
-                    val foundIndex = processedText.cleanText.indexOf(chunk, searchIndex)
-                        .takeIf { it >= 0 }
-                        ?: searchIndex
-                    chunkStartOffsets.add(foundIndex)
-                    searchIndex = foundIndex + chunk.length
-                }
-                var startChunkIndex = 0
-                for (index in chunks.indices) {
-                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
-                    val chunkEnd = chunkStart + chunks[index].length
-                    if (cleanStartIndex >= chunkStart && cleanStartIndex < chunkEnd) {
-                        startChunkIndex = index
-                        break
-                    }
-                    if (cleanStartIndex < chunkStart) {
-                        startChunkIndex = index
-                        break
-                    }
-                }
 
                 val bookTitle = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument?.getDocumentMeta()?.title?.takeIf { it.isNotBlank() }
                     ?: effectivePdfUri.lastPathSegment ?: context.getString(R.string.default_document_title)
                 val pageTitle = context.getString(R.string.pdf_page_short, pageToRead + 1)
 
-                val ttsChunks = chunks.mapIndexed { index, text ->
-                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
-                    val textForChunk = if (index == startChunkIndex && cleanStartIndex > chunkStart) {
-                        text.substring((cleanStartIndex - chunkStart).coerceIn(0, text.length))
-                    } else {
-                        text
-                    }
-                    TtsChunk(textForChunk, "", index)
-                }
-
                 advance.sent(request)
                 ttsController.start(
                     readerRequest = request,
-                    chunks = ttsChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                    chunks = prepared.chunks.withTtsReplacements(ttsReplacementPreferences, bookId),
                     bookTitle = bookTitle,
                     chapterTitle = pageTitle,
                     coverImageUri = null,
                     bookId = bookId,
                     pageIndex = displayPageForTts,
-                    startChunkIndex = startChunkIndex,
+                    startChunkIndex = prepared.startChunkIndex,
                     continueSession = continueSession || skipped,
                     ttsMode = currentTtsMode,
                     playbackSource = "READER",
@@ -3106,7 +3046,51 @@ private fun rememberPdfSpeechContinuation(
         }
     }
 
-    val latestStart by rememberUpdatedState<(Int?, Int?) -> Unit> { page, offset -> startTts(page, offset) }
+    PdfSpeechPermission(surfaceState, inputs, advance) { page, offset -> startTts(page, offset) }
+    // A rebound service reports a display page. Wait for inserted blanks to be mapped
+    // before using it. A page turn alone never authorizes another utterance.
+    val ready by surfaceState.isDocumentReady
+    val restored by surfaceState.initialScrollDone
+    val layoutBook by surfaceState.loadedPageLayoutBookId
+    val canContinue = ready && restored && layoutBook == bookId && ownsPaneGlobals &&
+        ttsState.sessionFinished && !ttsState.sessionEndedByStop &&
+        ttsState.playbackSource == "READER" && ttsState.bookId == bookId
+    LaunchedEffect(canContinue, ttsState.completionCount, ttsState.completionRequest) {
+        if (!canContinue || ttsState.completionRequest?.let(ReaderSpeechRequests::valid) != true) {
+            return@LaunchedEffect
+        }
+        val next = nextPdfSpeechPage(
+            ttsPageData?.pageIndex, ttsState.pageIndex, totalPages,
+            displayPageToPdfPage, pdfPageToDisplayPage,
+        ) ?: return@LaunchedEffect
+        startTts(next, continueSession = true)
+    }
+    LaunchedEffect(ttsState.currentText, ttsPageData, ttsState.startOffsetInSource, isTtsPlaybackForThisPane) {
+        ttsHighlightData = if (isTtsPlaybackForThisPane) {
+            ttsPageData?.highlight(ttsState.startOffsetInSource, ttsState.currentText)
+        } else null
+    }
+    surfaceState.speech.update(ttsState, isTtsPlaybackForThisPane, advance.advancing)
+    io.github.fpqc.doxa.ReadAloudSurface(surfaceState.speech.sessionActive && ttsState.isPlaying)
+
+    surfaceState.ttsDisplayPageIndex = pdfViewerMutableValue({ ttsDisplayPageIndex }, { ttsDisplayPageIndex = it })
+    surfaceState.ttsHighlightData = pdfViewerMutableValue({ ttsHighlightData }, { ttsHighlightData = it })
+    surfaceState.speechAdvance = advance
+    return advance
+}
+
+@Composable
+@OptIn(UnstableApi::class)
+private fun PdfSpeechPermission(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    advance: PdfSpeechAdvance,
+    startTts: (Int?, Int?) -> Unit,
+) {
+    val context = inputs.context
+    val activity = inputs.activity
+    val ownsPaneGlobals = inputs.ownsPaneGlobals
+    val latestStart by rememberUpdatedState<(Int?, Int?) -> Unit>(startTts)
     val resumeSelection = remember(advance) {
         { advance.consumePermission(PlaybackHandoff.version, latestStart) }
     }
@@ -3142,89 +3126,10 @@ private fun rememberPdfSpeechContinuation(
             }
         }
     }
-    // A rebound service reports a display page. Wait for inserted blanks to be mapped
-    // before using it. A page turn alone never authorizes another utterance.
-    val ready by surfaceState.isDocumentReady
-    val restored by surfaceState.initialScrollDone
-    val layoutBook by surfaceState.loadedPageLayoutBookId
-    val canContinue = ready && restored && layoutBook == bookId && ownsPaneGlobals &&
-        ttsState.sessionFinished && !ttsState.sessionEndedByStop &&
-        ttsState.playbackSource == "READER" && ttsState.bookId == bookId
-    LaunchedEffect(canContinue, ttsState.completionCount, ttsState.completionRequest) {
-        if (!canContinue || ttsState.completionRequest?.let(ReaderSpeechRequests::valid) != true) {
-            return@LaunchedEffect
-        }
-        val next = nextPdfSpeechPage(
-            ttsPageData?.pageIndex, ttsState.pageIndex, totalPages,
-            displayPageToPdfPage, pdfPageToDisplayPage,
-        ) ?: return@LaunchedEffect
-        startTts(next, continueSession = true)
-    }
-    LaunchedEffect(ttsState.currentText, ttsPageData, ttsState.startOffsetInSource, isTtsPlaybackForThisPane) {
-        if (!isTtsPlaybackForThisPane) {
-            ttsHighlightData = null
-            return@LaunchedEffect
-        }
-        val currentText = ttsState.currentText
-        val currentTtsData = ttsPageData
-        val chunkIndex = ttsState.startOffsetInSource
-
-        if (currentText == null || currentTtsData == null) {
-            ttsHighlightData = null
-            return@LaunchedEffect
-        }
-
-        var cleanStartIndex = -1
-
-        if (chunkIndex >= 0) {
-            val chunks = splitTextIntoChunks(currentTtsData.processedText.cleanText)
-            if (chunkIndex < chunks.size) {
-                var runningIndex = 0
-                for (i in 0 until chunkIndex) {
-                    val prevChunk = chunks[i]
-                    val foundAt = currentTtsData.processedText.cleanText.indexOf(
-                        prevChunk, runningIndex
-                    )
-                    if (foundAt != -1) {
-                        runningIndex = foundAt + prevChunk.length
-                    }
-                }
-                cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(
-                    currentText, runningIndex
-                )
-            }
-        }
-
-        if (cleanStartIndex == -1) {
-            cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(currentText)
-        }
-
-        if (cleanStartIndex != -1) {
-            val cleanEndIndex = cleanStartIndex + currentText.length
-            if (cleanEndIndex <= currentTtsData.processedText.indexMap.size) {
-                val originalStartIndex = currentTtsData.processedText.indexMap[cleanStartIndex]
-                val originalEndIndex = currentTtsData.processedText.indexMap[cleanEndIndex - 1]
-                val originalLength = originalEndIndex - originalStartIndex + 1
-                ttsHighlightData = TtsHighlightData(originalStartIndex, originalLength)
-            } else {
-                ttsHighlightData = null
-            }
-        } else {
-            ttsHighlightData = null
-        }
-    }
-
-    surfaceState.speech.update(ttsState, isTtsPlaybackForThisPane, advance.advancing)
-    io.github.fpqc.doxa.ReadAloudSurface(surfaceState.speech.sessionActive && ttsState.isPlaying)
-
-    surfaceState.ttsDisplayPageIndex = pdfViewerMutableValue({ ttsDisplayPageIndex }, { ttsDisplayPageIndex = it })
-    surfaceState.ttsHighlightData = pdfViewerMutableValue({ ttsHighlightData }, { ttsHighlightData = it })
     surfaceState.showPermissionRationaleDialog = pdfViewerMutableValue({ showPermissionRationaleDialog }, { showPermissionRationaleDialog = it })
-    surfaceState.speechAdvance = advance
     surfaceState.startTtsWithPermissionCheck = startTtsWithPermissionCheck
     surfaceState.requestNotificationPermission = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     surfaceState.startTtsForOverlay = resumeSelection
-    return advance
 }
 
 @Composable

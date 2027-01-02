@@ -689,10 +689,6 @@ internal fun loadDisplayMode(context: Context): DisplayMode {
     }
 }
 
-internal data class TtsPageData(
-    val pageIndex: Int, val processedText: ProcessedText
-)
-
 internal fun savePdfDarkMode(context: Context, isDark: Boolean) {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit { putBoolean(PDF_DARK_MODE_KEY, isDark) }
