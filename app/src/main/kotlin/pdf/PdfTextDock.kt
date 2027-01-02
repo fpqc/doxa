@@ -89,7 +89,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
     val dockLocation by surfaceState.annotationDock.location
     val isDockDragging by surfaceState.annotationDock.dragging
     val textDockLocation by surfaceState.textDock.location
-    val textDockOffset by surfaceState.textDock.offset
     val isTextDockDragging by surfaceState.textDock.dragging
     val statusBarHeightDp = surfaceState.statusBarHeightDp.value
     val isDockMinimized by surfaceState.isDockMinimized
@@ -103,19 +102,60 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
     val topPadding = (if (dockLocation == DockLocation.TOP && !isDockDragging) PdfMainDockHeight else 0.dp) +
         (if (systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp else 0.dp)
     val popupsBelowBar = isPdfTextDockTopAnchored(textDockLocation, isTextDockDragging)
-    val isTextStickyBottom = textDockLocation == DockLocation.BOTTOM && !isTextDockDragging
-    val isTextFloating = isTextDockDragging || textDockLocation == DockLocation.FLOATING
     val textSnapPreview by surfaceState.textDock.preview
     val currentDensity = LocalDensity.current
     val textDockHeightPx = with(currentDensity) { PdfTextDockHeight.toPx() }
-    val textDockFloatPad = 16.dp
-    val textDockFloatPadPx = with(currentDensity) { textDockFloatPad.toPx() }
     // Last measured position of the dock box in the overlay. Drags seed
     // from here so picking the bar up never teleports it: sticky positions
     // carry inset/resting offsets (keyboard lift, pen-dock clearance, nav
     // bars) that a hardcoded formula can't reproduce, which caused both
     // the pickup jump and releases landing away from the finger.
     val textDockMeasuredOffset = remember(surfaceState) { mutableStateOf<Offset?>(null) }
+    // While dragging, the bar renders as it will land (preview edge
+    // or floating): hovering a side edge flips it to the wheel
+    // appearance live.
+    val textDragPreview =
+        if (isTextDockDragging) textSnapPreview else null
+    val textRenderLocation = textDragPreview ?: textDockLocation
+
+    val textDockDragGesture = textDockGesture(
+        surfaceState, boxMaxWidthFloat, boxMaxHeightFloat, topPadding, bottomPadding,
+        textDockHeightPx, isImeVisible, textDockMeasuredOffset,
+    )
+    PdfDockPreview(textSnapPreview, PdfTextDockHeight)
+    Box(
+        modifier = textDockPosition(
+            surfaceState, boxMaxHeightFloat, textDockHeightPx, isImeVisible, popupsBelowBar,
+        )
+            .onGloballyPositioned {
+                if (!isTextDockDragging) {
+                    textDockMeasuredOffset.value = it.positionInParent()
+                    surfaceState.textDock.measuredRect =
+                        Rect(it.localToRoot(Offset.Zero), it.size.toSize())
+                }
+            }
+            .then(textDockInsets(textRenderLocation, isTextDockDragging, isImeVisible, topPadding, bottomPadding))
+    ) {
+        TextDockControls(surfaceState, richTextController, boxMaxWidthFloat, textDockDragGesture,
+            popupsBelowBar, textRenderLocation, isTextDockDragging)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.textDockPosition(
+    surfaceState: PdfViewerSurfaceState,
+    boxMaxHeightFloat: Float,
+    textDockHeightPx: Float,
+    isImeVisible: Boolean,
+    popupsBelowBar: Boolean,
+): Modifier {
+    val textDockLocation by surfaceState.textDock.location
+    val textDockOffset by surfaceState.textDock.offset
+    val isTextDockDragging by surfaceState.textDock.dragging
+    val isTextFloating = isTextDockDragging || textDockLocation == DockLocation.FLOATING
+    val currentDensity = LocalDensity.current
+    val textDockFloatPad = 16.dp
+    val textDockFloatPadPx = with(currentDensity) { textDockFloatPad.toPx() }
     // A floating (or in-drag) bar parked where the keyboard opens would be
     // covered: ride it up to sit just above the keyboard, like bottom-dock.
     val textDockLiftPx = pdfTextDockKeyboardLiftPx(
@@ -126,19 +166,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
         dockBottomPx = textDockOffset.y + textDockFloatPadPx + textDockHeightPx,
         keyboardTopPx = boxMaxHeightFloat - WindowInsets.ime.getBottom(currentDensity),
     )
-    val isTextTopBottomSticky =
-        (textDockLocation == DockLocation.TOP || textDockLocation == DockLocation.BOTTOM) && !isTextDockDragging
     val isTextSideSticky = isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging
-    // While dragging, the bar renders as it will land (preview edge
-    // or floating): hovering a side edge flips it to the wheel
-    // appearance live.
-    val textDragPreview =
-        if (isTextDockDragging) textSnapPreview else null
-    val textRenderLocation = textDragPreview ?: textDockLocation
-    val renderTextSideWhileDragging = isTextDockDragging &&
-        isPdfTextDockSideDocked(textRenderLocation)
-    val renderTextTopBottomWhileDragging = isTextDockDragging &&
-        (textRenderLocation == DockLocation.TOP || textRenderLocation == DockLocation.BOTTOM)
     val dragModifier =
         if (isTextFloating || isTextSideSticky) {
             Modifier.offset {
@@ -173,64 +201,25 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
         isTextSideSticky -> Modifier.align(Alignment.TopStart)
         else -> Modifier.align(Alignment.BottomCenter)
     }
+    return alignModifier.then(dragModifier).then(textGlideModifier)
+}
 
-    val widthModifier = when {
-        isTextTopBottomSticky -> Modifier.fillMaxWidth()
-        isTextSideSticky -> Modifier
-        renderTextTopBottomWhileDragging -> Modifier.fillMaxWidth()
-        renderTextSideWhileDragging -> Modifier
-        else -> Modifier.padding(horizontal = 16.dp)
-    }
-
-    val insetsModifier =
-        if (isTextStickyBottom) {
-            Modifier.windowInsetsPadding(
-                if (isImeVisible) WindowInsets.ime.union(WindowInsets.navigationBars)
-                else WindowInsets.navigationBars
-            )
-        } else {
-            Modifier
-        }
-
-    // Same-side stacking replaced the old inward push-to-center: a
-    // text wheel dropped onto the pen wheel's edge slides above or
-    // below it at drop time (see settleTextTo), so both wheels stay
-    // flush to the edge.
-    val paddingModifier = when {
-        isTextStickyBottom -> Modifier.padding(bottom = bottomPadding)
-        popupsBelowBar -> Modifier.padding(top = topPadding)
-        isTextSideSticky -> Modifier
-        renderTextTopBottomWhileDragging && textRenderLocation == DockLocation.TOP ->
-            Modifier.padding(top = topPadding)
-        renderTextTopBottomWhileDragging ->
-            Modifier.padding(bottom = bottomPadding)
-        renderTextSideWhileDragging -> Modifier
-        else -> Modifier.padding(vertical = textDockFloatPad)
-    }
-
-    val textDockDragGesture = textDockGesture(
-        surfaceState, boxMaxWidthFloat, boxMaxHeightFloat, topPadding, bottomPadding,
-        textDockHeightPx, isImeVisible, textDockMeasuredOffset,
-    )
-    PdfDockPreview(textSnapPreview, PdfTextDockHeight)
-    Box(
-        modifier = Modifier
-            .then(alignModifier)
-            .then(dragModifier)
-            .then(textGlideModifier)
-            .onGloballyPositioned {
-                if (!isTextDockDragging) {
-                    textDockMeasuredOffset.value = it.positionInParent()
-                    surfaceState.textDock.measuredRect =
-                        Rect(it.localToRoot(Offset.Zero), it.size.toSize())
-                }
-            }
-            .then(widthModifier)
-            .then(insetsModifier)
-            .then(paddingModifier)
-    ) {
-        TextDockControls(surfaceState, richTextController, boxMaxWidthFloat, textDockDragGesture,
-            popupsBelowBar, textRenderLocation, isTextDockDragging)
+@Composable
+private fun textDockInsets(
+    location: DockLocation,
+    dragging: Boolean,
+    isImeVisible: Boolean,
+    topPadding: Dp,
+    bottomPadding: Dp,
+): Modifier = when (location) {
+    DockLocation.LEFT, DockLocation.RIGHT -> Modifier
+    DockLocation.FLOATING -> Modifier.padding(16.dp)
+    DockLocation.TOP -> Modifier.fillMaxWidth().padding(top = topPadding)
+    DockLocation.BOTTOM -> {
+        val bar = Modifier.fillMaxWidth()
+        val insets = if (isImeVisible) WindowInsets.ime.union(WindowInsets.navigationBars) else WindowInsets.navigationBars
+        val placed = if (dragging) bar else bar.windowInsetsPadding(insets)
+        placed.padding(bottom = bottomPadding)
     }
 }
 
