@@ -307,25 +307,9 @@ fun SharedPdfStyledPropertySlider(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                // Stable handles for the PDF annotation instrumentation tests, which drove the
-                // thickness stepper before this panel moved from Android into shared.
-                .testTag("Property_Minus")
-                .clickable(enabled = canDecrease) {
-                    onValueChange((value - onePercentDelta).coerceAtLeast(valueRange.start))
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "\u2014",
-                color = if (canDecrease) Color.White else Color.White.copy(alpha = 0.3f),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
+        PropertyStep(increase = false, enabled = canDecrease) {
+            onValueChange((value - onePercentDelta).coerceAtLeast(valueRange.start))
         }
-
         Spacer(Modifier.width(4.dp))
 
         Box(modifier = Modifier.weight(1f)) {
@@ -338,108 +322,116 @@ fun SharedPdfStyledPropertySlider(
                     inactiveTrackColor = Color.Transparent
                 ),
                 modifier = Modifier.height(32.dp),
-                thumb = {
-                    Surface(
-                        shape = CircleShape,
-                        color = thumbColor,
-                        modifier = Modifier
-                            .size(26.dp)
-                            .padding(2.dp),
-                        shadowElevation = 4.dp,
-                        border = if (isOpacity) null else BorderStroke(1.dp, Color.Gray)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = displayValue.toString(),
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                },
-                track = { _ ->
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(16.dp)
-                    ) {
-                        val trackHeight = size.height
-                        val cornerRadius = CornerRadius(trackHeight / 2f)
-                        if (isOpacity) {
-                            drawRoundRect(
-                                color = Color.Gray,
-                                size = size,
-                                cornerRadius = cornerRadius
-                            )
-                            val roundedClipPath = Path().apply {
-                                addRoundRect(
-                                    RoundRect(
-                                        rect = Rect(Offset.Zero, size),
-                                        cornerRadius = cornerRadius
-                                    )
-                                )
-                            }
-                            clipPath(roundedClipPath) {
-                                val boxSize = 12f
-                                val columns = (size.width / boxSize).toInt() + 1
-                                val rows = (size.height / boxSize).toInt() + 1
-                                for (column in 0 until columns) {
-                                    for (row in 0 until rows) {
-                                        drawRect(
-                                            color = if ((column + row) % 2 == 0) {
-                                                Color(0xFF555555)
-                                            } else {
-                                                Color(0xFF333333)
-                                            },
-                                            topLeft = Offset(column * boxSize, row * boxSize),
-                                            size = Size(boxSize, boxSize)
-                                        )
-                                    }
-                                }
-                                drawRect(color = activeColor)
-                            }
-                        } else {
-                            drawRoundRect(
-                                color = trackColor.copy(alpha = 0.5f),
-                                size = size,
-                                cornerRadius = cornerRadius
-                            )
-                            val dotRadius = 1.5.dp.toPx()
-                            val padding = trackHeight / 2f
-                            val availableWidth = size.width - (padding * 2f)
-                            val dotCount = 8
-                            val spacing = availableWidth / (dotCount - 1)
-                            for (index in 0 until dotCount) {
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.2f),
-                                    radius = dotRadius,
-                                    center = Offset(padding + (index * spacing), size.height / 2f)
-                                )
-                            }
-                        }
-                    }
-                }
+                thumb = { PropertyThumb(displayValue, thumbColor, isOpacity) },
+                track = { PropertyTrack(isOpacity, trackColor, activeColor) },
             )
         }
-
         Spacer(Modifier.width(4.dp))
+        PropertyStep(increase = true, enabled = canIncrease) {
+            onValueChange((value + onePercentDelta).coerceAtMost(valueRange.endInclusive))
+        }
+    }
+}
 
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .testTag("Property_Plus")
-                .clickable(enabled = canIncrease) {
-                    onValueChange((value + onePercentDelta).coerceAtMost(valueRange.endInclusive))
-                },
-            contentAlignment = Alignment.Center
-        ) {
+@Composable
+private fun PropertyStep(increase: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(32.dp)
+            .testTag(if (increase) "Property_Plus" else "Property_Minus")
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (increase) "+" else "—",
+            color = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+            fontSize = if (increase) 22.sp else 18.sp,
+            fontWeight = if (increase) FontWeight.Normal else FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun PropertyThumb(displayValue: Int, thumbColor: Color, isOpacity: Boolean) {
+    Surface(
+        shape = CircleShape,
+        color = thumbColor,
+        modifier = Modifier
+            .size(26.dp)
+            .padding(2.dp),
+        shadowElevation = 4.dp,
+        border = if (isOpacity) null else BorderStroke(1.dp, Color.Gray)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
             Text(
-                text = "+",
-                color = if (canIncrease) Color.White else Color.White.copy(alpha = 0.3f),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Normal
+                text = displayValue.toString(),
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
             )
+        }
+    }
+}
+
+@Composable
+private fun PropertyTrack(isOpacity: Boolean, trackColor: Color, activeColor: Color) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(16.dp)
+    ) {
+        val trackHeight = size.height
+        val cornerRadius = CornerRadius(trackHeight / 2f)
+        if (isOpacity) {
+            drawRoundRect(
+                color = Color.Gray,
+                size = size,
+                cornerRadius = cornerRadius
+            )
+            val roundedClipPath = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        rect = Rect(Offset.Zero, size),
+                        cornerRadius = cornerRadius
+                    )
+                )
+            }
+            clipPath(roundedClipPath) {
+                val boxSize = 12f
+                val columns = (size.width / boxSize).toInt() + 1
+                val rows = (size.height / boxSize).toInt() + 1
+                for (column in 0 until columns) {
+                    for (row in 0 until rows) {
+                        drawRect(
+                            color = if ((column + row) % 2 == 0) {
+                                Color(0xFF555555)
+                            } else {
+                                Color(0xFF333333)
+                            },
+                            topLeft = Offset(column * boxSize, row * boxSize),
+                            size = Size(boxSize, boxSize)
+                        )
+                    }
+                }
+                drawRect(color = activeColor)
+            }
+        } else {
+            drawRoundRect(
+                color = trackColor.copy(alpha = 0.5f),
+                size = size,
+                cornerRadius = cornerRadius
+            )
+            val dotRadius = 1.5.dp.toPx()
+            val padding = trackHeight / 2f
+            val availableWidth = size.width - (padding * 2f)
+            val dotCount = 8
+            val spacing = availableWidth / (dotCount - 1)
+            for (index in 0 until dotCount) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.2f),
+                    radius = dotRadius,
+                    center = Offset(padding + (index * spacing), size.height / 2f)
+                )
+            }
         }
     }
 }
