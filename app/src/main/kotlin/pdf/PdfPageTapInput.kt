@@ -21,16 +21,12 @@ internal fun Modifier.pdfTapInput(
     pageIndex: Int,
     onScaleChanged: (Float) -> Unit,
     selectionDismissal: PdfSelectionDismissal,
-    onLinkClicked: (String) -> Unit,
-    onInternalLinkClicked: (Int) -> Unit,
+    actions: PdfPageActions,
     isZoomEnabled: Boolean,
     isVerticalScroll: Boolean,
     doubleTapReaderCoordinates: (() -> LayoutCoordinates?)?,
-    isEditMode: Boolean,
-    selectedTool: InkType,
+    ink: PdfPageInk,
     isScrollLocked: Boolean,
-    isStylusOnlyMode: Boolean,
-    onNoteRequested: (String?) -> Unit,
     pdfDocumentItem: ReaderDocument,
     raster: PdfPageRaster,
     density: Density,
@@ -43,66 +39,27 @@ internal fun Modifier.pdfTapInput(
     onPreSingleTap: ((Offset) -> Boolean)?,
     onDoubleTap: ((Offset) -> Unit)?,
     pdfPageIndex: Int?,
-    centeringOffsetXState: State<Float>,
-    centeringOffsetYState: State<Float>,
+    geometry: PdfPageGeometry,
     words: PdfPageWordSelection,
-    inputScale: Float,
-    screenToContentCoordinates: (Offset) -> Offset,
     bubbles: PdfPageBubbles,
     isBubbleZoomModeActive: Boolean,
     bubbleTapSlopPx: Float,
-    pageLinks: List<PageLink>,
-    userHighlightScreenRects: List<Pair<PdfUserHighlight, List<Rect>>>,
     marks: PdfPageMarks
 ): Modifier {
-    val currentOnSingleTap by rememberUpdatedState(onSingleTap)
-    val currentOnRichTextTap by rememberUpdatedState(onRichTextTap)
-    val currentOnPreSingleTap by rememberUpdatedState(onPreSingleTap)
+    val tap by rememberUpdatedState(pageTapHandler(
+        pageIndex, raster, words, actions, selectionDismissal, onSingleTap, onRichTextTap, onPreSingleTap,
+        geometry, bubbles, isBubbleZoomModeActive, bubbleTapSlopPx, coroutineScope, pdfDocumentItem, pdfPageIndex, marks, density,
+    ))
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
-    val dispatch = rememberPdfTapDispatch(
-        raster, words, onInternalLinkClicked, onLinkClicked, onNoteRequested, onSingleTap
-    )
     val latestReaderCoordinates by rememberUpdatedState(doubleTapReaderCoordinates)
     val currentOnScaleChanged by rememberUpdatedState(onScaleChanged)
-    val centeringOffsetX by centeringOffsetXState
-    val centeringOffsetY by centeringOffsetYState
-    val latestInputScale by rememberUpdatedState(inputScale)
-    val latestScreenToContentCoordinates by rememberUpdatedState(screenToContentCoordinates)
-    val currentBubbleZoomModeActive by rememberUpdatedState(isBubbleZoomModeActive)
-    // A page replacement invalidates the detector. Renders within that page keep the same owner.
-    return this.pointerInput(
-        raster,
-        raster.actualBitmapWidthPx,
-        raster.actualBitmapHeightPx,
-        words.customMenuState,
-        pageLinks,
-        centeringOffsetX,
-        centeringOffsetY,
-        isZoomEnabled,
-        isVerticalScroll,
-        isEditMode,
-        selectedTool,
-        isStylusOnlyMode,
-        userHighlightScreenRects,
-        bubbleTapSlopPx,
-        isScrollLocked
+    if (ink.isEditMode && ink.selectedTool != InkType.TEXT && !ink.isStylusOnlyMode) return this
+    return pointerInput(
+        raster, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx, words.customMenuState,
+        marks.pageLinks, geometry.centeringOffsetXState.value, geometry.centeringOffsetYState.value,
+        isZoomEnabled, isVerticalScroll, ink.isEditMode, ink.selectedTool, ink.isStylusOnlyMode,
+        marks.userHighlightScreenRects, bubbleTapSlopPx, isScrollLocked, pageIndex, pdfPageIndex,
     ) {
-        val isTapDetectionAllowed = !isEditMode ||
-                selectedTool == InkType.TEXT ||
-                isStylusOnlyMode
-
-        if (!isTapDetectionAllowed) {
-            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                "page.detector.disabled page=$pageIndex vertical=$isVerticalScroll edit=$isEditMode " +
-                    "tool=$selectedTool stylusOnly=$isStylusOnlyMode"
-            )
-            pdfSplitZoomDiag(
-                "page.detectorDisabled page=$pageIndex vertical=$isVerticalScroll " +
-                    "edit=$isEditMode tool=$selectedTool stylusOnly=$isStylusOnlyMode"
-            )
-            return@pointerInput
-        }
-
         val distance = with(density) { PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx() }
         var startScale = 1f
         var startOffset = Offset.Zero
@@ -113,35 +70,7 @@ internal fun Modifier.pdfTapInput(
             canStartOneHandZoom = { canZoomPage() },
             canHandleQuickDoubleTap = { canZoomPage() || (isVerticalScroll && currentOnDoubleTap != null) },
             consumeSingleTap = true,
-            onTap = tap@{ offset ->
-                if (selectionDismissal.dismiss() || currentOnPreSingleTap?.invoke(offset) == true) return@tap
-                val point = latestScreenToContentCoordinates(offset)
-                val width = raster.actualBitmapWidthPx.toFloat()
-                val height = raster.actualBitmapHeightPx.toFloat()
-                if (point.x !in 0f..width || point.y !in 0f..height) {
-                    currentOnSingleTap(offset)
-                    return@tap
-                }
-                if (currentOnRichTextTap?.invoke(pageIndex, point.x, point.y, width, height) == true) return@tap
-                if (currentBubbleZoomModeActive && bubbles.consumeTap(point, bubbleTapSlopPx)) return@tap
-
-                coroutineScope.launch {
-                    val native = pdfDocumentItem.lookupPdfNativeTap(
-                        pdfPageIndex, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx,
-                        raster.currentPageRotation, point,
-                    )
-                    val hit = resolvePdfTapHit(
-                        point = point,
-                        native = native,
-                        annotations = marks.standardAnnotScreenRects,
-                        highlights = userHighlightScreenRects,
-                        links = pageLinks,
-                        annotationTolerance = with(density) { 24.dp.toPx() } / latestInputScale,
-                        highlightTolerance = with(density) { 16.dp.toPx() } / latestInputScale,
-                    )
-                    dispatch(hit, offset)
-                }
-            },
+            onTap = { tap(it) },
             onQuickDoubleTap = { offset ->
                 if (canZoomPage()) {
                     coroutineScope.launch {
@@ -164,19 +93,65 @@ internal fun Modifier.pdfTapInput(
                 camera.dragZoom(raster, size, startScale, startOffset, drag, distance)
                 currentOnScaleChanged(camera.scale)
             },
-            onOneHandZoomEnd = {
-                try {
-                    if (camera.scale > 1f && camera.scale < 1.05f) {
-                        camera.scale = 1f
-                        camera.offset = Offset.Zero
-                        currentOnScaleChanged(1f)
-                    }
-                } finally {
-                    motion.isPaginationPageGestureActive = false
-                    camera.isOneHandZooming = false
-                }
-            }
+            onOneHandZoomEnd = { camera.finishPageZoom(motion, currentOnScaleChanged) },
         )
+    }
+}
+
+private fun PdfPageCamera.finishPageZoom(motion: PdfPageMotion, currentOnScaleChanged: (Float) -> Unit) {
+    try {
+        if (scale > 1f && scale < 1.05f) {
+            scale = 1f
+            offset = Offset.Zero
+            currentOnScaleChanged(1f)
+        }
+    } finally {
+        motion.isPaginationPageGestureActive = false
+        isOneHandZooming = false
+    }
+}
+
+@Composable
+private fun pageTapHandler(
+    pageIndex: Int, raster: PdfPageRaster, words: PdfPageWordSelection, actions: PdfPageActions,
+    selectionDismissal: PdfSelectionDismissal,
+    onSingleTap: (Offset?) -> Unit,
+    onRichTextTap: ((pageIndex: Int, xInBitmapPx: Float, yInBitmapPx: Float, bitmapWidthPx: Float, bitmapHeightPx: Float) -> Boolean)?,
+    onPreSingleTap: ((Offset) -> Boolean)?,
+    geometry: PdfPageGeometry, bubbles: PdfPageBubbles, isBubbleZoomModeActive: Boolean, bubbleTapSlopPx: Float,
+    coroutineScope: CoroutineScope, pdfDocumentItem: ReaderDocument, pdfPageIndex: Int?, marks: PdfPageMarks, density: Density,
+): (Offset) -> Unit {
+    val dispatch = rememberPdfTapDispatch(
+        raster, words, actions.onInternalLinkClicked, actions.onLinkClicked, actions.onNoteRequested, onSingleTap,
+    )
+    return tap@{ offset ->
+        if (selectionDismissal.dismiss() || onPreSingleTap?.invoke(offset) == true) return@tap
+        val point = geometry.screenToContent(offset)
+        val width = raster.actualBitmapWidthPx.toFloat()
+        val height = raster.actualBitmapHeightPx.toFloat()
+        if (point.x !in 0f..width || point.y !in 0f..height) {
+            onSingleTap(offset)
+            return@tap
+        }
+        if (onRichTextTap?.invoke(pageIndex, point.x, point.y, width, height) == true) return@tap
+        if (isBubbleZoomModeActive && bubbles.consumeTap(point, bubbleTapSlopPx)) return@tap
+
+        coroutineScope.launch {
+            val native = pdfDocumentItem.lookupPdfNativeTap(
+                pdfPageIndex, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx,
+                raster.currentPageRotation, point,
+            )
+            val hit = resolvePdfTapHit(
+                point = point,
+                native = native,
+                annotations = marks.standardAnnotScreenRects,
+                highlights = marks.userHighlightScreenRects,
+                links = marks.pageLinks,
+                annotationTolerance = with(density) { 24.dp.toPx() } / geometry.inputScale,
+                highlightTolerance = with(density) { 16.dp.toPx() } / geometry.inputScale,
+            )
+            dispatch(hit, offset)
+        }
     }
 }
 
