@@ -2310,24 +2310,14 @@ private fun PdfBookmarks(
     inputs: PdfViewerScreenContentInputs,
     outline: MutableState<List<TocEntry>>,
 ) {
-    val flatTableOfContents by outline
-    val context = inputs.context
-    val coroutineScope = inputs.coroutineScope
     var displayMode by inputs.displayMode
-    val initialBookmarksJson = inputs.initialBookmarksJson
-    val onBookmarksChanged = inputs.onBookmarksChanged
-    val viewModel = inputs.viewModel
-    val effectivePdfUri = surfaceState.effectivePdfUri
     val effectiveInitialBookmarksJson = surfaceState.effectiveInitialBookmarksJson
     var currentBookId by surfaceState.currentBookId
     var showZoomIndicator by surfaceState.showZoomIndicator
     var bookmarks by surfaceState.bookmarks
-    val pdfTextRepository = surfaceState.pdfTextRepository
     var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
     var currentPageScale by surfaceState.currentPageScale
     val verticalReaderState = surfaceState.verticalReaderState
-    var virtualPages by surfaceState.virtualPages
     val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     val currentPage = surfaceState.currentPage
 
@@ -2376,113 +2366,12 @@ private fun PdfBookmarks(
         }
     }
 
-    val onToggleBookmark: (Int) -> Unit = { pageIndex ->
-        // Snapshot the book id at invocation: text extraction below is async and
-        // a tab switch mid-extraction must not attribute the edit to the new book.
-        val insertionId = (virtualPages.getOrNull(pageIndex) as? VirtualPage.BlankPage)?.id
-        val toggleBookId = currentBookId
-        val toggleUri = effectivePdfUri
-        coroutineScope.launch {
-            Timber.d("onToggleBookmark triggered for page index: $pageIndex")
-
-            if (bookmarks.any { it.pageIndex == pageIndex }) {
-                Timber.d("Bookmark exists. Removing...")
-                val updatedBookmarks = bookmarks - bookmarks.first { it.pageIndex == pageIndex }
-                bookmarks = updatedBookmarks
-                toggleBookId?.let {
-                    surfaceState.bookmarkCache[it] = updatedBookmarks
-                    surfaceState.bookmarkDirtyBookIds.add(it)
-                    // Explicit user edit: bypasses the stale-snapshot wipe guard
-                    // so delete-all persists (autosave path stays protected).
-                    viewModel.saveBookmarksUserEdit(
-                        it,
-                        serializePdfBookmarksToJson(updatedBookmarks),
-                        toggleUri
-                    )
-                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
-            } else {
-                Timber.d("Creating new bookmark. Attempting text extraction...")
-                var extractedText = ""
-
-                if (pdfDocument != null) {
-                    try {
-                        withContext(Dispatchers.IO) {
-                            pdfDocument!!.openPage(pageIndex)?.use { page ->
-                                page.openTextPage().use { textPage ->
-                                    val count = textPage.textPageCountChars()
-
-                                    if (count > 0) {
-                                        // Attempt to get text
-                                        val rawText = textPage.textPageGetText(0, min(count, 200))
-                                        extractedText = rawText ?: ""
-                                    } else {
-                                        Timber.w(
-                                            "Pdfium: Character count is 0. Page might be image-only."
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Timber.e(e, "Bookmark: Direct text extraction failed")
-                    }
-                } else {
-                    Timber.e("pdfDocument is null. Cannot extract text.")
-                }
-
-                if (extractedText.isBlank() && currentBookId != null && pdfDocument != null) {
-                    Timber.d("Extracted text is blank. Attempting repository fallback...")
-                    try {
-                        val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
-                        if (pdfDocKt != null) {
-                            extractedText = pdfTextRepository.getOrExtractText(
-                                currentBookId!!, pdfDocKt, pageIndex
-                            )
-                            Timber.d("Repository: Extracted text length: ${extractedText.length}")
-                        }
-                    } catch (e: Exception) {
-                        Timber.w(e, "Bookmark: Repository extraction failed")
-                    }
-                }
-
-                val cleanText = extractedText.replace("\\s+".toRegex(), " ").trim()
-                val words = cleanText.split(" ").filter { it.isNotBlank() }
-
-                val contentTitle = if (words.isNotEmpty()) {
-                    words.take(6).joinToString(" ") + "..."
-                } else {
-                    Timber.d("No words found. Falling back to 'Page X' title.")
-                    context.getString(R.string.pdf_page_short, pageIndex + 1)
-                }
-
-                val chapterTitle =
-                    flatTableOfContents.lastOrNull { it.pageIndex <= pageIndex }?.title
-
-                val finalTitle = if (!chapterTitle.isNullOrBlank()) {
-                    "$contentTitle\n$chapterTitle"
-                } else {
-                    contentTitle
-                }
-
-                Timber.d("Final Bookmark Title: '$finalTitle'")
-
-                val updatedBookmarks = bookmarks + PdfBookmark(
-                    identity = AnnotationIds.create(),
-                    insertionId = insertionId,
-                    pageIndex = pageIndex, title = finalTitle, totalPages = totalPages
-                )
-                bookmarks = updatedBookmarks
-                toggleBookId?.let {
-                    surfaceState.bookmarkCache[it] = updatedBookmarks
-                    surfaceState.bookmarkDirtyBookIds.add(it)
-                    viewModel.saveBookmarksUserEdit(
-                        it,
-                        serializePdfBookmarksToJson(updatedBookmarks),
-                        toggleUri
-                    )
-                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
-            }
-        }
+    val scope = androidx.compose.runtime.key(currentBookId, pdfDocument, surfaceState.effectivePdfUri) {
+        rememberCoroutineScope()
+    }
+    val pending = remember(scope) { mutableMapOf<Int, kotlinx.coroutines.Job>() }
+    val onToggleBookmark: (Int) -> Unit = remember(scope, surfaceState) {
+        { page -> surfaceState.toggleBookmark(page, scope, pending, outline) }
     }
     val onBookmarkClick: () -> Unit = {
         val currentPage = if (displayMode == DisplayMode.PAGINATION) {
@@ -2492,16 +2381,105 @@ private fun PdfBookmarks(
         }
         onToggleBookmark(currentPage)
     }
-    val onBookmarkClickStable =
-        remember(bookmarks, pdfDocument, currentBookId, flatTableOfContents, totalPages) {
-            { pageIndex: Int -> onToggleBookmark(pageIndex) }
-        }
-
     surfaceState.onBookmarkClick = onBookmarkClick
     surfaceState.onToggleBookmark = onToggleBookmark
-    surfaceState.onBookmarkClickStable = onBookmarkClickStable
+    surfaceState.onBookmarkClickStable = onToggleBookmark
     surfaceState.isBookmarked = isBookmarked
     surfaceState.zoomIndicatorPercentage = zoomIndicatorPercentage
+}
+
+private fun PdfViewerSurfaceState.toggleBookmark(
+    page: Int,
+    scope: kotlinx.coroutines.CoroutineScope,
+    pending: MutableMap<Int, kotlinx.coroutines.Job>,
+    outline: State<List<TocEntry>>,
+) {
+    // A second tap during extraction cancels the pending addition.
+    pending.remove(page)?.let { job ->
+        job.cancel()
+        return
+    }
+    val marks by bookmarks
+    val existing = marks.firstOrNull { it.pageIndex == page }
+    if (existing != null) {
+        publishBookmarks(marks - existing)
+        return
+    }
+    val activeBook by currentBookId
+    val document by pdfDocument
+    val pages by virtualPages
+    val count by totalPages
+    val book = activeBook
+    val source = document
+    val uri = effectivePdfUri
+    val insertionId = (pages.getOrNull(page) as? VirtualPage.BlankPage)?.id
+    val nativePage = if (insertionId == null) displayPageToPdfPage(page) ?: return else null
+    val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        try {
+            val text = if (nativePage != null && source != null) {
+                source.bookmarkText(nativePage, book, pdfTextRepository)
+            } else ""
+            if (!isActive || activeBook != book || document !== source || effectivePdfUri != uri) return@launch
+            if (nativePage != null && displayPageToPdfPage(page) != nativePage) return@launch
+            if (insertionId != null && (pages.getOrNull(page) as? VirtualPage.BlankPage)?.id != insertionId) return@launch
+            if (marks.any { it.pageIndex == page }) return@launch
+            val chapter = nativePage?.let { index -> outline.value.lastOrNull { it.pageIndex <= index }?.title }
+            val title = pdfBookmarkTitle(text, context.getString(R.string.pdf_page_short, page + 1), chapter)
+            publishBookmarks(marks + PdfBookmark(
+                identity = AnnotationIds.create(), insertionId = insertionId,
+                pageIndex = page, title = title, totalPages = count
+            ))
+        } finally {
+            if (pending[page] === coroutineContext[kotlinx.coroutines.Job]) pending.remove(page)
+        }
+    }
+    pending[page] = job
+    job.start()
+}
+
+private fun PdfViewerSurfaceState.publishBookmarks(updated: Set<PdfBookmark>) {
+    var marks by bookmarks
+    val book by currentBookId
+    marks = updated
+    book?.let {
+        bookmarkCache[it] = updated
+        bookmarkDirtyBookIds.add(it)
+    }
+    persistBookmarksNow(updated)
+}
+
+internal fun pdfBookmarkTitle(text: String, fallback: String, chapter: String?): String {
+    val words = text.trim().split(Regex("\\s+"), limit = 7).take(6).filter(String::isNotBlank)
+    val title = if (words.isEmpty()) fallback else words.joinToString(" ") + "..."
+    return if (chapter.isNullOrBlank()) title else "$title\n$chapter"
+}
+
+private suspend fun ReaderDocument.bookmarkText(page: Int, book: String?, repository: PdfTextRepository): String {
+    val text = try {
+        withContext(Dispatchers.IO) {
+            openPage(page)?.use { opened ->
+                opened.openTextPage().use { content ->
+                    val count = content.textPageCountChars()
+                    if (count > 0) content.textPageGetText(0, min(count, 200)) else null
+                }
+            }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Timber.w(error, "Bookmark text extraction failed")
+        null
+    }
+    if (!text.isNullOrBlank()) return text
+    if (book == null || this !is PdfDocumentWrapper) return ""
+    return try {
+        repository.getOrExtractText(book, pdfDocument, page)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Timber.w(error, "Bookmark text fallback failed")
+        ""
+    }
 }
 
 @Composable
