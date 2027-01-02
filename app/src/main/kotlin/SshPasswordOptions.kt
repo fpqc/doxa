@@ -88,9 +88,9 @@ internal suspend fun saveSshPassword(activity: Activity, target: SftpDestination
 
 @Composable
 internal fun SshPasswordOptions(
-    activity: Activity, target: SftpDestination, ready: Boolean, hasPassword: Boolean,
-    allowInstall: Boolean, save: Boolean, setSave: (Boolean) -> Unit,
-    fill: (String) -> Unit, onInstall: () -> Unit,
+    activity: Activity, target: SftpDestination, ready: Boolean,
+    save: Boolean, setSave: (Boolean) -> Unit,
+    fill: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var reading by remember { mutableStateOf(false) }
@@ -119,13 +119,12 @@ internal fun SshPasswordOptions(
     }
     Text(safeStringResource(R.string.cl_setup_disable_password),
         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    if (allowInstall) AddOwnerKey(target, enabled && hasPassword, usingKey = false, onInstall = onInstall)
 }
 
 @Composable
 internal fun AddOwnerKey(target: SftpDestination, enabled: Boolean, usingKey: Boolean, onInstall: () -> Unit) {
     var confirm by remember(target, usingKey) { mutableStateOf(false) }
-    OutlinedButton({ confirm = true }, enabled = enabled) {
+    Button({ confirm = true }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = enabled) {
         Text(safeStringResource(R.string.cl_setup_set_up_owner))
     }
     if (confirm) AlertDialog(

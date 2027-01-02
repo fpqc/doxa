@@ -57,7 +57,7 @@ internal class CloudEnrollment(
     private val parse: (ByteArray) -> OwnerJoin = { OwnerJoin.parse(it) },
     private val now: () -> Long = System::currentTimeMillis,
 ) : Closeable {
-    constructor(context: Context) : this(AndroidEnrollmentKeys(context.applicationContext))
+    constructor(context: Context) : this(AndroidEnrollmentKeys(if (context is CloudServerContext) context else context.applicationContext))
 
     private var saved by mutableStateOf<EnrollmentRecord?>(null)
     private var joining: OwnerJoin? = null

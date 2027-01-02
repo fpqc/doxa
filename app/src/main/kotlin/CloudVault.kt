@@ -123,10 +123,12 @@ internal data class CloudKey(
     // Only promotion of an existing reading key uses this tag. SSH-first enrollment gets a normal Owner line.
     val requestedBy: String? = null,
     val generatedHere: Boolean = false,
+    val homeAlias: Boolean = false,
+    val originalBinding: Binding? = null,
 ) {
     // SHELL is for administration only. Never use its identity in a provider.
     val full get() = purpose == Mode.SHELL
-    val alias get() = cloudSshAlias(binding, "$purpose:$id")
+    val alias get() = cloudSshAlias(originalBinding ?: if (homeAlias) binding.copy(root = HOME_LIBRARY) else binding, "$purpose:$id")
     val fingerprint get() = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(
         MessageDigest.getInstance("SHA-256").digest(Base64.getDecoder().decode(publicData)))
 
@@ -183,9 +185,9 @@ internal data class OwnerKeyPair(
 internal const val OWNER_PAIR = "ownerKeyPair"
 internal const val OWNER_FORGET = "forgetOwnerInProgress"
 
-internal class CloudVault(context: Context) {
+internal class CloudVault(private val context: Context) {
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
-    private val ownerKeys = AndroidEnrollmentKeys(context.applicationContext)
+    private val ownerKeys = AndroidEnrollmentKeys(if (context is CloudServerContext) context else context.applicationContext)
     private val secureLock by lazy { context.getSystemService(android.app.KeyguardManager::class.java) }
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun slot(full: Boolean) = if (full) "sshAdminV1" else "sshDeviceV1"
@@ -291,6 +293,29 @@ internal class CloudVault(context: Context) {
             if (error is SetupFailure || error is CancellationException) throw error
             throw SetupFailure(cloudText(R.string.cl_setup_save_failed))
         }
+    }
+
+    fun reuseOwner(source: CloudKey, target: Binding) {
+        check(!hasAdmin && !forgettingOwner && !prefs.contains(slot(true)) && savedPair() == null)
+        require(source.full && source.generatedHere && source.requestedBy == null)
+        val original = source.originalBinding ?: if (source.homeAlias) source.binding.copy(root = HOME_LIBRARY) else source.binding
+        val next = source.copy(binding = target, originalBinding = original, homeAlias = false)
+        check(next.alias == source.alias)
+        check(prefs.edit().putString(slot(true), Json.encodeToString(next)).commit())
+        admin = next
+        hasAdmin = true
+    }
+
+    fun resolveHome(key: CloudKey, plan: OwnerPlan): CloudKey {
+        if (key.binding.root != HOME_LIBRARY) return key
+        check(key == admin && key == restore(true) && key.full && pair == null)
+        val resolved = plan.binding.destination().adminBinding()
+        require(resolved.root == "${plan.home}/Library" && resolved.copy(root = HOME_LIBRARY) == key.binding)
+        val next = key.copy(binding = resolved, homeAlias = true)
+        check(next.alias == key.alias)
+        check(prefs.edit().putString(slot(true), Json.encodeToString(next)).commit())
+        admin = next
+        return next
     }
 
     fun markVerified(key: CloudKey) {
@@ -405,7 +430,7 @@ internal class CloudVault(context: Context) {
                 ownerKeys.eraseCompanion(saved.companion)
             }
         }
-        key?.let { deleteAlias(it.alias) }
+        key?.let { if (!full || !context.keyUsedElsewhere(it)) deleteAlias(it.alias) }
         val pending = slot(full) + ".creating"
         prefs.getString(pending, null)?.let { deleteAlias(it) }
         val edit = prefs.edit().remove(slot(full)).remove(pending)

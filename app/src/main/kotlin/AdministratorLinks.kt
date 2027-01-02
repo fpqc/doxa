@@ -26,7 +26,7 @@ internal fun OwnerDevice.requireLiveAdministrator(status: OwnerStatus, roster: L
 internal class AdministratorLinks(
     context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope,
 ) {
-    private val keys = AndroidEnrollmentKeys(context.applicationContext)
+    private val keys = AndroidEnrollmentKeys(if (context is CloudServerContext) context else context.applicationContext)
     private val keyguard by lazy { context.getSystemService(android.app.KeyguardManager::class.java) }
     private val vault get() = sftp.vault
     var showing by mutableStateOf(false)

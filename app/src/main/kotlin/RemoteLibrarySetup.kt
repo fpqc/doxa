@@ -133,7 +133,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             val setup = client.prepareRemote(bundle, queue, libraryId = state?.binding?.libraryId ?: UUID.randomUUID().toString(),
                 requireCredential = requireCredential)
             try {
-                val next = setup.planOwner(offerHelper, state)
+                val next = setup.planOwner(offerHelper, state, allowUpdate = requireCredential && offerHelper)
                 session = setup
                 proposal = next
             } catch (e: Throwable) {
@@ -141,6 +141,15 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 throw e
             }
         }
+    }
+
+    suspend fun updateHelper(expected: OwnerPlan, authorize: () -> Unit) = withContext(Dispatchers.IO) {
+        requireOwnerSetup()
+        check(expected === proposal && expected.updatingHelper)
+        val setup = checkNotNull(session)
+        setup.updateHelper(expected, exclusive = true, authorize)
+        authorize()
+        proposal = setup.planOwner(true, state)
     }
 
     suspend fun declineInstall(expected: OwnerPlan) = withContext(Dispatchers.IO) {
@@ -249,7 +258,8 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         if (recoveryLabel != null) {
             if (!expected.gated || expected.createsLibrary || expected.action != Approval.EXECUTE)
                 throw SetupFailure(cloudText(R.string.cl_setup_recovery_requires))
-            if (state != null)
+            if (state != null && (state?.binding != expected.binding || state?.profileId != expected.profileId ||
+                    state?.readerRole != null || queue.snapshot().isNotEmpty()))
                 throw SetupFailure(cloudText(R.string.cl_setup_previous_connection))
         } else if (link.recoveryLabel != null) {
             throw SetupFailure(cloudText(R.string.cl_setup_resume_recovery))
@@ -360,6 +370,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
 @Composable
 internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
+    if (request.updatingHelper) return
     if (request.gated && request.action == Approval.EXECUTE &&
         (sftp.enrollment.device == null || sftp.enrollment.recoveryLabel != null)) {
         OwnerRecoveryDialog(sftp, request)

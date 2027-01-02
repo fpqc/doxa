@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 
 private val doxaPublicLine = Regex(
     """restrict(?:,command="[^"]+")? (?:ecdsa-sha2-nistp256|ssh-rsa) [A-Za-z0-9+/]+={0,2} """ +
-        """(doxa-(?:full|admin|device)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"""
+        """(doxa-(?:full|admin|device)-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?: Doxa: [A-Za-z0-9._ -]{1,170})?"""
 )
 
 /** Preserve every server restriction and the generated comment, including the first owner’s command. */

@@ -108,7 +108,45 @@ internal class LibrarySftp(
     val catalog: MutableStateFlow<SftpCatalog> = MutableStateFlow(SftpCatalog()),
     open: (RecentFileItem) -> Unit,
 ) {
+    var servers: CloudServers? = null
     private val appContext = context.applicationContext
+    private val routes = context.getSharedPreferences("cloud_routes", Context.MODE_PRIVATE)
+    init {
+        routes.all.forEach { (key, value) ->
+            if (value is String) runCatching {
+                val (port, host, pin) = value.split('|', limit = 3)
+                SshRoutes.restore(key, VerifiedRoute(SshAddress(host, port.toInt()), pin))
+            }
+        }
+    }
+    var routeRevision by mutableStateOf(0)
+        private set
+
+    var changedServer by mutableStateOf<Pair<Binding, VerifiedRoute>?>(null)
+
+    fun changeAddress(binding: Binding, address: SshAddress, approved: VerifiedRoute? = null) = runTask {
+        check(!connected && !client.working)
+        with(binding) {
+            val key = SshRoutes.key(host, port, account, fingerprint)
+            val prior = SshRoutes.lookup(host, port, account, fingerprint)
+            if (approved != null) check(changedServer == (binding to approved) && approved.address == address)
+            changedServer = null
+            val pin = approved?.fingerprint ?: prior.fingerprint
+            try {
+                withContext(Dispatchers.IO) {
+                    SshRoutes.verify(address, account, pin)
+                    check(routes.edit().putString(key, "${address.port}|${address.host}|$pin").commit())
+                    SshRoutes.restore(key, VerifiedRoute(address, pin))
+                }
+            } catch (e: UntrustedServer) {
+                changedServer = binding to VerifiedRoute(address, e.fingerprint)
+                return@runTask
+            }
+        }
+        authorization.lock()
+        routeRevision++
+    }
+
     val remote = RemoteLibrarySetup(context, scope)
     var connected by mutableStateOf(false)
         private set
@@ -140,12 +178,13 @@ internal class LibrarySftp(
     private var generation by mutableStateOf(0)
     val formId get() = generation
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
-    val files = PersonalSftpFiles(appContext)
+    val files = PersonalSftpFiles(context)
     private var rememberPersonal: (suspend (ConnectionState) -> Unit)? = null
     private var keyLogin = false
     // Only an actual login with this saved key may pair the reading credential.
     private var signedOwner: CloudKey? = null
-    val signedInWithOwnerKey get() = signedOwner != null && signedOwner == vault.admin && vault.pendingAdministrator == null
+    val fullSetupSession get() = !deviceLogin && guard != null && remote.proposal?.artifact != null &&
+        (signedOwner == null || signedOwner == vault.admin && vault.pendingAdministrator == null)
     var lastKey by mutableStateOf(remote.state?.mode == Mode.RESTRICTED || remote.usedKey)
         private set
 
@@ -249,8 +288,9 @@ internal class LibrarySftp(
                 check(!deviceLogin && acknowledged)
                 if (connected) throw SetupFailure(cloudText(R.string.cl_setup_disconnect_change))
                 if (remote.state?.mode == Mode.SFTP && !proposal.gated) client.beforeActivation()
-                val signer = signedOwner
-                if (recoveryLabel != null && (!signedInWithOwnerKey || readers.saved))
+                val signer = signedOwner?.let { vault.resolveHome(it, proposal) }
+                signedOwner = signer
+                if (recoveryLabel != null && (!fullSetupSession || readers.saved))
                     throw SetupFailure(cloudText(R.string.cl_setup_owner_sign_in))
                 val warning = remote.bootstrap(proposal, enrollment, links, requireNotNull(guard), recoveryLabel) { device ->
                     if (signer != null) vault.bindCompanion(signer, device, verified = false)
@@ -390,6 +430,19 @@ internal class LibrarySftp(
         message = cloudText(R.string.cl_setup_removed_sftp)
     }
 
+    fun forgetProfileOnly() = runTask {
+        if (client.working || remote.state?.isOwnerFallback == true)
+            throw SetupFailure(cloudText(R.string.cl_setup_finish_session))
+        if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure(cloudText(R.string.cl_setup_pending_transfer))
+        cancelRequest()
+        authorization.lock()
+        attemptedResume = true
+        reconnectError = null
+        client.forget()
+        connected = false
+        accessPanel = true
+    }
+
     private suspend fun forgetConnection() {
         if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure(cloudText(R.string.cl_setup_pending_transfer))
         reconnectError = null
@@ -463,7 +516,18 @@ internal class LibrarySftp(
     }
 
     private suspend fun continueSignIn() {
-        val next = requireNotNull(remote.proposal)
+        var next = requireNotNull(remote.proposal)
+        if (next.updatingHelper) {
+            try {
+                check(fullSetupSession && !connected && !client.working)
+                remote.updateHelper(next, requireNotNull(guard))
+                next = requireNotNull(remote.proposal)
+                check(!next.updatingHelper)
+            } catch (failure: Exception) {
+                cancelRequest()
+                throw failure
+            }
+        }
         if (!deviceLogin) requireNotNull(guard).invoke()
         if (!next.needsConfirmation) finishLogin(next, false)
     }

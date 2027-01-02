@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.cloudlibrary.SshAddress
+import io.github.fpqc.doxa.cloudlibrary.SshRoutes
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,18 +29,25 @@ internal fun PublicLine(title: String, key: CloudKey, reviewing: Boolean = false
         Icons.Default.Lock) { expanded = !expanded }
     if (!reviewing && !expanded) return
     if (key.full) Text(safeStringResource(R.string.cl_setup_public_line_hint))
+    val line = remember(key) {
+        val label = listOf(key.binding.account, android.os.Build.MODEL, BuildConfig.FLAVOR,
+            BuildConfig.BUILD_TYPE, if (key.full) "Owner" else "SFTP").joinToString(" - ") {
+            it.replace(Regex("[^A-Za-z0-9._-]+"), "_").take(30)
+        }
+        key.line() + " Doxa: $label"
+    }
     SelectionContainer {
         Column {
             Text(protection + " · " + key.fingerprint)
-            Text(key.line(), style = MaterialTheme.typography.bodySmall)
+            Text(line, style = MaterialTheme.typography.bodySmall)
         }
     }
     val context = LocalContext.current
     TextButton({
         context.getSystemService(android.content.ClipboardManager::class.java)
-            .setPrimaryClip(android.content.ClipData.newPlainText(title, key.line()))
+            .setPrimaryClip(android.content.ClipData.newPlainText(title, line))
     }) { Text(safeStringResource(R.string.cl_setup_copy_public)) }
-    ExportPublicKeyButton(key.line())
+    ExportPublicKeyButton(line)
 }
 
 @Composable
@@ -48,7 +57,17 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
     val state = sftp.remote.state
     val ready = !sftp.busy && !sftp.client.working
     var forget by remember(state?.binding) { mutableStateOf<String?>(null) }
-    forget?.let { item ->
+    if (forget == "keep keys") {
+        AlertDialog(onDismissRequest = { forget = null },
+            title = { Text(safeStringResource(R.string.cl_forget_only)) },
+            text = { Text(safeStringResource(R.string.cl_keep_keys)) },
+            confirmButton = { TextButton({
+                forget = null
+                sftp.forgetProfileOnly()
+            }, enabled = ready) { Text(safeStringResource(R.string.cl_forget_only)) } },
+            dismissButton = { TextButton({ forget = null }) { Text(safeStringResource(R.string.cl_setup_cancel)) } })
+    }
+    forget?.takeUnless { it == "keep keys" }?.let { item ->
         val owner = vault.admin?.takeUnless { item == "device key" }
         val unknown = item != "device key" && vault.hasAdmin && owner == null
         val generated = owner?.ownsServerEntry == true
@@ -125,18 +144,53 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
     }
     when (page) {
         CloudPage.CONNECTION -> {
-            val binding = state?.binding
+            val binding = state?.binding ?: vault.admin?.binding ?: sftp.enrollment.device?.binding ?: vault.device?.binding
             CloudSection(safeStringResource(R.string.cl_setup_server))
             if (binding != null) {
-                CloudRow(binding.host, safeStringResource(R.string.cl_setup_account_port,
-                    binding.account, binding.port.toString()), Icons.Default.Lock)
+                val verified = remember(binding, sftp.routeRevision) {
+                    with(binding) { SshRoutes.lookup(host, port, account, fingerprint) }
+                }
+                val route = verified.address
+                sftp.changedServer?.takeIf { it.first == binding }?.second?.let { next ->
+                    val cancel = { sftp.changedServer = null }
+                    AlertDialog(onDismissRequest = cancel,
+                        title = { Text(safeStringResource(R.string.cl_changed_server)) },
+                        text = { SelectionContainer { Text(safeStringResource(R.string.cl_changed_check,
+                            next.address.host, next.address.port.toString(), verified.fingerprint, next.fingerprint)) } },
+                        confirmButton = { TextButton({ sftp.changeAddress(binding, next.address, next) }, enabled = ready) {
+                            Text(safeStringResource(R.string.cl_changed_trust))
+                        } }, dismissButton = { TextButton(cancel) { Text(safeStringResource(R.string.cl_setup_cancel)) } })
+                }
+                var editing by remember(route) { mutableStateOf(false) }
+                CloudRow(route.host, safeStringResource(R.string.cl_setup_account_port,
+                    binding.account, route.port.toString()), Icons.Default.Edit, ready && !sftp.connected) { editing = true }
+                if (editing) {
+                    var host by remember { mutableStateOf(route.host) }
+                    var port by remember { mutableStateOf(route.port.toString()) }
+                    val address = runCatching { SshAddress(host.trim(), port.toInt()) }.getOrNull()
+                    AlertDialog(onDismissRequest = { editing = false },
+                        title = { Text(safeStringResource(R.string.cl_setup_edit_server)) },
+                        text = {
+                            Column {
+                                CloudHostFields(host, { host = it }, port, { port = it })
+                                Text(safeStringResource(R.string.cl_route_check))
+                            }
+                        }, confirmButton = {
+                            TextButton({
+                                editing = false
+                                sftp.changeAddress(binding, requireNotNull(address))
+                            }, enabled = address != null && ready) { Text(safeStringResource(R.string.cl_setup_check_server)) }
+                        }, dismissButton = {
+                            TextButton({ editing = false }) { Text(safeStringResource(R.string.cl_setup_cancel)) }
+                        })
+                }
                 CloudRow(safeStringResource(R.string.cl_setup_folder), binding.root, Icons.Default.Folder)
                 var details by remember(binding) { mutableStateOf(false) }
                 CloudRow(safeStringResource(R.string.cl_setup_details),
                     safeStringResource(R.string.cl_setup_details_hint), Icons.Default.Info) { details = !details }
                 if (details) SelectionContainer {
                     Column {
-                        CloudHint(binding.fingerprint)
+                        CloudHint(verified.fingerprint)
                         CloudHint(binding.libraryId)
                     }
                 }
@@ -154,6 +208,9 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
                 CloudRow(safeStringResource(R.string.cl_setup_personal), safeStringResource(R.string.cl_setup_review_session), Icons.Default.Folder,
                     ready && sftp.handoff.available) { go(CloudPage.SHARING) }
             } else {
+                if (state == null && sftp.enrollment.verified && sftp.enrollment.device != null)
+                    CloudRow(safeStringResource(R.string.cl_setup_reconnect), safeStringResource(R.string.cl_setup_use_saved),
+                        Icons.Default.Refresh, ready) { sftp.useOwner() }
                 if (sftp.canResume()) CloudRow(safeStringResource(R.string.cl_setup_reconnect),
                     safeStringResource(R.string.cl_setup_use_saved), Icons.Default.Refresh, ready) {
                     sftp.reconnect(activity = reconnectActivity)
@@ -166,7 +223,11 @@ internal fun CloudAccount(sftp: LibrarySftp, page: CloudPage, go: (CloudPage) ->
             }
             if (state != null) {
                 CloudSection(safeStringResource(R.string.cl_setup_remove_section))
-                CloudRow(safeStringResource(R.string.cl_setup_remove_connection), safeStringResource(R.string.cl_setup_review_removal),
+                if (!state.isOwnerFallback) {
+                    CloudRow(safeStringResource(R.string.cl_forget_only), safeStringResource(R.string.cl_keep_keys),
+                        Icons.Default.Lock, ready) { forget = "keep keys" }
+                }
+                CloudRow(safeStringResource(R.string.cl_remove_with_keys), safeStringResource(R.string.cl_setup_review_removal),
                     Icons.Default.Delete, ready, danger = true) { forget = "connection" }
             }
         }

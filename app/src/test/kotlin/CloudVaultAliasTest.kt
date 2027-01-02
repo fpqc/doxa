@@ -11,6 +11,16 @@ class CloudVaultAliasTest {
     private val legacy = "/data/user/11/io.github.fpqc.doxa/no_backup"
     private val namespace = "12345678-1234-4321-9876-123456789abc"
 
+    @Test fun resolvingHomeAndReusingOwnerKeyKeepTheHardwareAlias() {
+        val original = binding.copy(root = io.github.fpqc.doxa.cloudlibrary.v3.HOME_LIBRARY)
+        val key = CloudKey(original, namespace, io.github.fpqc.doxa.cloudlibrary.v3.Mode.SHELL, "AA==", "test")
+        val resolved = key.copy(binding = binding.copy(root = "/srv/reader/Library"), homeAlias = true)
+        val reused = resolved.copy(binding = binding.copy(host = "elsewhere"), originalBinding = original)
+        assertEquals(key.alias, resolved.alias)
+        assertEquals(key.alias, reused.alias)
+        assertNotEquals(key.alias, reused.copy(originalBinding = null).alias)
+    }
+
     @Test fun fixedAliasesPreserveOriginalFieldOrderEscapingAndUtf8() {
         assertEquals("doxa.ssh.vrhMFbGHzjcwUfmKDVDN5RIEIGaeyryQZ9V2oAtqlUc", cloudSshAlias(binding, legacy))
         assertEquals("doxa.ssh.X4VW5jjNCXJ6vY3lPIu7n2vQ3Mow-l5gqcggm0vtN_s", cloudSshAlias(binding, namespace))

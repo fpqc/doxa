@@ -238,7 +238,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
     )
 
-    internal val sftp = if (BuildConfig.IS_OFFLINE) null else LibrarySftp(appContext, bookStore, viewModelScope, appGraph.cloudCatalog, ::onRecentFileClicked)
+    private val cloudServers = if (BuildConfig.IS_OFFLINE) null else CloudServers(appContext, viewModelScope) { context, scope ->
+        LibrarySftp(context, bookStore, scope, appGraph.cloudCatalog, ::onRecentFileClicked)
+    }
+    internal val sftp get() = cloudServers?.current
     val libraryFlow = combine(
         bookStore.libraryBooks(sftp),
         libraryStore.activeShelvesFlow,
@@ -274,7 +277,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private val contentSearch = LibraryContentSearch(appContext, viewModelScope, bookStore, _internalState)
-    private val intake = LibraryIntake(appContext, appGraph, sftp, contentSearch)
+    private val intake = LibraryIntake(appContext, appGraph, null, contentSearch) { sftp }
 
     private fun ReaderScreenState.withSharedLibraryAction(action: SharedLibraryAction): ReaderScreenState {
         return reduceLibraryAction(
@@ -416,7 +419,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope, prefs, _internalState, bookStore, contentSearch, documents,
     )
     val temporaryExternalOpenFinished = externalDocuments.finished
-    private val imports = LibraryImports(appContext, appGraph, externalDocuments, intake, sftp)
+    private val imports = LibraryImports(appContext, appGraph, externalDocuments, intake, null) { sftp }
     private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 

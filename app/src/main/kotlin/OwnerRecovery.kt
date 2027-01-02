@@ -52,7 +52,7 @@ internal suspend fun OwnerBootstrap.recoverPhone(
 @Composable
 internal fun OwnerRecoveryDialog(sftp: LibrarySftp, request: OwnerPlan) {
     val pending = sftp.enrollment.recoveryLabel
-    val available = sftp.signedInWithOwnerKey
+    val available = sftp.fullSetupSession
     var name by remember(request) { mutableStateOf(pending.orEmpty()) }
     var confirmed by remember(request) { mutableStateOf(false) }
     var enableLinks by remember(request) { mutableStateOf(false) }

@@ -54,6 +54,7 @@ internal class LibraryImports(
     private val journal: ExternalDocuments,
     private val intake: LibraryIntake,
     private val sftp: LibrarySftp?,
+    private val activeCloud: () -> LibrarySftp? = { sftp },
 ) {
     data class Source(val name: String?, val type: FileType?)
 
@@ -213,7 +214,7 @@ internal class LibraryImports(
             }
             totals
         }
-        sftp?.added(additions)
+        activeCloud()?.added(additions)
         return counts
     }
 }

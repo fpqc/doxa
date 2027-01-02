@@ -98,9 +98,9 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         CloudAdmin(sftp, page) { page = it }
         return
     }
-    if (sftp.setup || !sftp.busy) remote.proposal?.takeIf { it.needsConfirmation }?.let { RemoteApproval(sftp, it); return }
+    if (!sftp.busy) remote.proposal?.takeIf { it.needsConfirmation }?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
-    if (sftp.setup) key(catalog.destination, sftp.formId) {
+    if (sftp.setup) key(sftp, catalog.destination, sftp.formId) {
         val saved = (remote.state?.binding ?: sftp.enrollment.device?.binding ?: sftp.vault.admin?.binding ?: sftp.vault.device?.binding)?.run { SftpDestination(host, port, account, root, fingerprint) }
             ?: catalog.destination
         val mode = when {
@@ -115,7 +115,9 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         var host by remember { mutableStateOf(saved.host) }
         var port by remember { mutableStateOf(saved.port.toString()) }
         var user by remember { mutableStateOf(saved.user) }
-        var folder by remember { mutableStateOf(saved.folder) }
+        var customFolder by remember { mutableStateOf(saved.folder != "/" && saved.folder != HOME_LIBRARY) }
+        var path by remember { mutableStateOf(if (customFolder) saved.folder else "") }
+        val folder = if (customFolder) path else HOME_LIBRARY
         var password by remember { mutableStateOf("") }
         val hasSavedKey = sftp.vault.admin != null
         var reuse by remember(hasSavedKey) { mutableStateOf(hasSavedKey) }
@@ -163,6 +165,11 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         var savePassword by remember(fingerprint, useKey, reuse) { mutableStateOf(false) }
         fun passwordSaver(target: SftpDestination): (suspend (String) -> Unit)? =
             if (savePassword && !useKey && !reuse) ({ value -> saveSshPassword(activity, target, value) }) else null
+        val target = SftpDestination(host.trim(), port.toIntOrNull() ?: 22, user.trim(), folder.trim(), fingerprint)
+        val allowInstall = fingerprint != null && !reuse && !rememberFile && mode == Mode.SHELL &&
+            !sftp.connected && !sftp.invitedOwner.pending && !sftp.readers.saved && remote.readerRole == null &&
+            (!sftp.vault.hasAdmin || sftp.vault.admin?.canInstallFromSetup(target) == true)
+        var once by remember(target, reuse, useKey, rememberFile) { mutableStateOf(false) }
         val cancel = { if (!sftp.busy) sftp.cancelRequest() }
         CloudWindow(safeStringResource(if (sftp.upgradeRequested) R.string.cl_setup_install else R.string.cl_setup_set_up), cancel) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -170,9 +177,13 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                 if (canEdit) {
                     CloudHostFields(host, { host = it }, port, { port = it })
                     OutlinedTextField(user, { user = it }, label = { Text(safeStringResource(R.string.cl_setup_username)) }, singleLine = true)
-                    OutlinedTextField(folder, { folder = it }, label = { Text(safeStringResource(R.string.cl_setup_absolute_path)) }, singleLine = true,
+                    Row {
+                        Checkbox(customFolder, { customFolder = it })
+                        Text(safeStringResource(R.string.cl_setup_custom_folder))
+                    }
+                    if (customFolder) OutlinedTextField(path, { path = it }, label = { Text(safeStringResource(R.string.cl_setup_absolute_path)) }, singleLine = true,
                         supportingText = { Text(safeStringResource(R.string.cl_setup_dedicated)) })
-                } else Text("$user@$host:$port$folder", style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
+                } else Text("$user@$host:$port" + if (customFolder) folder else "/~/Library", style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
                 if (fingerprint != null) {
                     if (editable) {
                         Text(safeStringResource(R.string.cl_setup_verify_fingerprint))
@@ -182,6 +193,18 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                 }
                 if (sftp.authorization.active()) {
                     TextButton(sftp::lockAdmin) { Text(safeStringResource(R.string.cl_setup_lock_full)) }
+                }
+                if (fingerprint != null && !hasSavedKey && mode == Mode.SHELL) {
+                    for (source in sftp.servers?.otherOwners().orEmpty()) {
+                        TextButton({
+                            sftp.authenticate(activity, target) {
+                                sftp.vault.reuseOwner(source, target.adminBinding())
+                                clearCredentials()
+                            }
+                        }, enabled = !sftp.busy) {
+                            Text(safeStringResource(R.string.cl_reuse_owner, source.binding.host))
+                        }
+                    }
                 }
                 if (fingerprint != null) {
                     Text(safeStringResource(R.string.cl_setup_full_warning))
@@ -201,7 +224,6 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                         if (useKey) {
                             if (!hasSavedKey) {
                                 TextButton({
-                                    val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
                                     sftp.authenticate(activity, target) { sftp.generateAdmin(target) }
                                 }, enabled = !sftp.busy) { Text(safeStringResource(R.string.cl_setup_generate_owner)) }
                             }
@@ -221,12 +243,8 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                        val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
-                        val vault = sftp.vault
-                        val allowInstall = mode == Mode.SHELL && !sftp.connected && !sftp.invitedOwner.pending &&
-                            (!vault.hasAdmin || vault.admin?.canInstallFromSetup(target) == true)
                         if (useKey) {
-                            if (selectedUri != null && !vault.saved && !sftp.upgradeRequested &&
+                            if (selectedUri != null && !sftp.vault.saved && !sftp.upgradeRequested &&
                                 remote.state?.mode != Mode.RESTRICTED && remote.state?.isOwnerFallback != true) {
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Checkbox(rememberFile, { rememberFile = it }, enabled = !sftp.busy && !reading)
@@ -234,36 +252,36 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                                 }
                             }
                             Text(safeStringResource(if (rememberFile) R.string.cl_setup_file_scope else R.string.cl_setup_temporary_file))
-                            val ready = !sftp.busy && !reading && (if (paste) pasted.isNotBlank() else privateKey != null)
-                            if (allowInstall && !rememberFile) AddOwnerKey(target, ready, usingKey = true) {
-                                sftp.authorization.lock()
-                                sftp.authenticate(activity, target) {
-                                    if (useKey && !reuse && fingerprint == target.fingerprint) {
-                                        useSetupKey { sftp.installOwnerKey(target, password, setupKey = it) }
-                                    }
-                                }
-                            }
                         } else key(target) {
-                            SshPasswordOptions(activity, target, !sftp.busy, password.isNotEmpty(),
-                                allowInstall = allowInstall,
+                            SshPasswordOptions(activity, target, !sftp.busy,
                                 save = savePassword, setSave = { savePassword = it },
-                                fill = { if (!sftp.busy && !useKey && !reuse && fingerprint == target.fingerprint) password = it },
-                                onInstall = {
-                                    sftp.authorization.lock()
-                                    sftp.authenticate(activity, target) {
-                                        if (!useKey && !reuse && fingerprint == target.fingerprint) {
-                                            sftp.installOwnerKey(target, password, onSaved = passwordSaver(target))
-                                            password = ""
-                                        }
-                                    }
-                                })
+                                fill = { if (!sftp.busy && !useKey && !reuse && fingerprint == target.fingerprint) password = it })
+                        }
+                        if (allowInstall) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(once, { once = it }, enabled = !reading && !sftp.busy)
+                            Text(safeStringResource(R.string.cl_login_once))
                         }
                     }
                 }
                 if (sftp.busy) LinearProgressIndicator()
             }
-            Button({
-                val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
+            val ready = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
+                (port.toIntOrNull() ?: 0) in 1..65535 && !reading && folder.trim() != "/" &&
+                (fingerprint == null || reuse || if (useKey) (if (paste) pasted.isNotBlank() else privateKey != null) else password.isNotEmpty())
+            if (allowInstall && !once) {
+                AddOwnerKey(target, ready, usingKey = useKey) {
+                    sftp.authorization.lock()
+                    sftp.authenticate(activity, target) {
+                        if (!reuse && fingerprint == target.fingerprint) {
+                            if (useKey) useSetupKey { sftp.installOwnerKey(target, password, setupKey = it) }
+                            else {
+                                sftp.installOwnerKey(target, password, onSaved = passwordSaver(target))
+                                password = ""
+                            }
+                        }
+                    }
+                }
+            } else Button({
                 when {
                     fingerprint == null -> sftp.connect(target, "", mode = mode) { fingerprint = it }
                     else -> sftp.authenticate(activity, target) {
@@ -280,9 +298,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                         }
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
-                (port.toIntOrNull() ?: 0) in 1..65535 && !reading && folder.trim() != "/" &&
-                (fingerprint == null || reuse || if (useKey) (if (paste) pasted.isNotBlank() else privateKey != null) else password.isNotEmpty())) {
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), enabled = ready) {
                 Text(when {
                     fingerprint == null -> safeStringResource(R.string.cl_setup_check_server)
                     editable -> safeStringResource(R.string.cl_setup_trust)

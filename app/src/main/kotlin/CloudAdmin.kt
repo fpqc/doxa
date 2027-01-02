@@ -19,6 +19,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
+import io.github.fpqc.doxa.cloudlibrary.SshRoutes
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyInvitation
 
 internal fun LibrarySftp.openCloudLibrary() {
@@ -193,7 +194,10 @@ internal fun ColumnScope.CloudPageBody(
 @Composable
 private fun PhoneLinks(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
     CloudSection(cloudText(R.string.cl_lib_this_phone))
-    CloudRow(cloudText(R.string.cl_lib_connection), sftp.remote.state?.binding?.host, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
+    val address = remember(sftp, sftp.remote.state, sftp.routeRevision) {
+        sftp.remote.state?.binding?.run { SshRoutes.lookup(host, port, account, fingerprint).address.host }
+    }
+    CloudRow(cloudText(R.string.cl_lib_connection), address, Icons.Default.Cloud) { go(CloudPage.CONNECTION) }
     CloudRow(cloudText(R.string.cl_lib_keys_on_this_phone), icon = Icons.Default.Lock) { go(CloudPage.KEYS) }
 }
 
@@ -204,6 +208,24 @@ private fun CloudLanding(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
     val activity = androidx.activity.compose.LocalActivity.current
     val hasKeys = sftp.enrollment.device != null || sftp.vault.saved || sftp.vault.hasAdmin
     val reader = sftp.readers.saved || sftp.remote.readerRole != null
+    sftp.servers?.let { servers ->
+        if (servers.ids.size > 1 || hasKeys || state != null) {
+            var choosing by remember(sftp) { mutableStateOf(false) }
+            var name by remember(sftp) { mutableStateOf("") }
+            CloudRow(servers.name(servers.selected), safeStringResource(R.string.cl_switch_server), Icons.Default.Cloud,
+                ready && !sftp.connected && state?.isOwnerFallback != true) { choosing = !choosing }
+            if (choosing && ready && !sftp.connected) {
+                for (id in servers.ids - servers.selected) {
+                    CloudRow(servers.name(id), icon = Icons.Default.Cloud) { servers.select(id) }
+                }
+                OutlinedTextField(name, { name = it.take(80) }, singleLine = true,
+                    label = { Text(safeStringResource(R.string.cl_server_name)) })
+                TextButton({ servers.select(null, name.trim()) }, enabled = name.isNotBlank()) {
+                    Text(safeStringResource(R.string.cl_add_server))
+                }
+            }
+        }
+    }
     sftp.remote.restoreError?.let {
         Text(it, color = MaterialTheme.colorScheme.error)
         return

@@ -43,6 +43,7 @@ internal class LibraryIntake(
     private val graph: AndroidAppGraph,
     private val sftp: LibrarySftp?,
     private val contentSearch: LibraryContentSearch,
+    private val activeCloud: () -> LibrarySftp? = { sftp },
 ) {
     private val importMutex = Mutex()
     private val bookStore = graph.bookStore
@@ -112,7 +113,7 @@ internal class LibraryIntake(
         }
         bookStore.addRecentFile(newItem)
         if (isNewBook && sourceFolderUri == null) {
-            if (batch != null) batch.add(bookId) else sftp?.added(listOf(bookId))
+            if (batch != null) batch.add(bookId) else activeCloud()?.added(listOf(bookId))
         }
         Timber.i("Added/Updated ${newItem.displayName} ($type) to recent files via repository.")
 

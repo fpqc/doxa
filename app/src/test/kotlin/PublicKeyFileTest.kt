@@ -32,6 +32,9 @@ class PublicKeyFileTest {
         for ((line, expectedName) in lines) {
             val file = PublicKeyFile(line)
             assertEquals(expectedName, file.name)
+            val labeled = line + " Doxa: reader - Pixel_8 - libre - debug - Owner"
+            assertEquals(expectedName, PublicKeyFile(labeled).name)
+            assertEquals(labeled + "\n", PublicKeyFile(labeled).bytes.decodeToString())
             assertArrayEquals((line + "\n").encodeToByteArray(), file.bytes)
             assertEquals(file.tag, PublicKeyFile(line).tag)
         }
