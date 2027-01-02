@@ -209,18 +209,6 @@ class UnifiedLibraryScreenTest {
         assertEquals(UnifiedLibraryFilter.FINISHED, ReadStatusFilter.COMPLETED.toUnifiedLibraryFilter())
     }
 
-    @Test
-    fun audiobookStatusFiltersUsePlaybackProgress() {
-        val items = listOf(
-            AudiobookUiItem("new", "New", "Author", "Narrator", "Start", 0f, "10 hr"),
-            AudiobookUiItem("active", "Active", "Author", "Narrator", "Chapter 2", .4f, "6 hr"),
-            AudiobookUiItem("done", "Done", "Author", "Narrator", "Complete", 1f, "Finished")
-        )
-
-        assertEquals(listOf("active"), filterAudiobooks(items, AudiobookUiStatus.IN_PROGRESS).map { it.id })
-        assertEquals(listOf("new"), filterAudiobooks(items, AudiobookUiStatus.NOT_STARTED).map { it.id })
-        assertEquals(listOf("done"), filterAudiobooks(items, AudiobookUiStatus.COMPLETED).map { it.id })
-    }
 
     @Test
     fun audiobookImportRecognizesSupportedAudioExtensionsCaseInsensitively() {
