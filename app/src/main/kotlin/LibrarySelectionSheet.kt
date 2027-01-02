@@ -182,60 +182,133 @@ internal fun LibrarySelectionSheet(
         add(LibraryShortcut(cloudText(R.string.cl_lib_more), Icons.Default.MoreVert) { showMore = true })
     }
     if (showMore) {
-        val secondary = buildList {
-            add(LibraryShortcut(cloudText(R.string.cl_lib_pin_unpin), Icons.Default.PushPin, onPin))
-            add(LibraryShortcut(cloudText(R.string.cl_lib_tags), Icons.Default.Tag, onTag))
-            add(LibraryShortcut(cloudText(R.string.cl_lib_select_all), Icons.Default.SelectAll, onSelectAll))
-            onInfo?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_book_info), Icons.Default.Info, it)) }
-            onSave?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_original), Icons.Default.Save, it)) }
-            if (primary != null && primary.liveCatalog && selected.size == 1) {
-                val row = selected.single()
-                if (primary.record(row.bookId) != null) {
-                    if (primary.canSyncReading)
-                        add(LibraryShortcut(cloudText(R.string.cl_lib_refresh_reading_data), Icons.Default.Check) { primary.refreshBook(row) })
-                    if (row.isAvailable && primary.canManageLibrary &&
-                        (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
-                        add(LibraryShortcut(cloudText(R.string.cl_lib_re_extract_metadata_16486), Icons.Default.Info) { primary.extractionPrompt=row })
-                    add(LibraryShortcut(cloudText(R.string.cl_lib_hide), Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
-                    if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
-                        add(LibraryShortcut(cloudText(R.string.cl_lib_verify_upload_801ce), Icons.Default.Check) { primary.verifyPrompt = row })
-                    primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
-                        add(LibraryShortcut(cloudText(R.string.cl_lib_note_conflict), Icons.Default.Info) { primary.reading.reviewing = conflict })
+        MoreSelectionActions(selected, onSelectAll, onPin, onTag, onInfo, onSave,
+            onShare, onExportAnnotations, onTransferred, readOnly) { showMore = false }
+    }
+    SelectionDrawer(selected, shelves, onShelf, onAddToShelf, onCreateShelf, actions, reduceMotion) { expanded ->
+        SelectionDeletion(selected, inShelf, onDelete, expanded, readOnly, mixedAccess, personalOnly)
+    }
+}
+
+@Composable
+private fun MoreSelectionActions(
+    selected: List<RecentFileItem>,
+    onSelectAll: () -> Unit,
+    onPin: () -> Unit,
+    onTag: () -> Unit,
+    onInfo: (() -> Unit)?,
+    onSave: (() -> Unit)?,
+    onShare: (() -> Unit)?,
+    onExportAnnotations: (() -> Unit)?,
+    onTransferred: () -> Unit,
+    readOnly: Boolean,
+    dismiss: () -> Unit,
+) {
+    val primary = LocalSftp.current?.client
+    val downloadedBookIds = LocalDownloadedIds.current
+    val secondary = buildList {
+        add(LibraryShortcut(cloudText(R.string.cl_lib_pin_unpin), Icons.Default.PushPin, onPin))
+        add(LibraryShortcut(cloudText(R.string.cl_lib_tags), Icons.Default.Tag, onTag))
+        add(LibraryShortcut(cloudText(R.string.cl_lib_select_all), Icons.Default.SelectAll, onSelectAll))
+        onInfo?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_book_info), Icons.Default.Info, it)) }
+        onSave?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_original), Icons.Default.Save, it)) }
+        if (primary != null && primary.liveCatalog && selected.size == 1) {
+            val row = selected.single()
+            if (primary.record(row.bookId) != null) {
+                if (primary.canSyncReading)
+                    add(LibraryShortcut(cloudText(R.string.cl_lib_refresh_reading_data), Icons.Default.Check) { primary.refreshBook(row) })
+                if (row.isAvailable && primary.canManageLibrary &&
+                    (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
+                    add(LibraryShortcut(cloudText(R.string.cl_lib_re_extract_metadata_16486), Icons.Default.Info) { primary.extractionPrompt=row })
+                add(LibraryShortcut(cloudText(R.string.cl_lib_hide), Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
+                if (row.isAvailable && row.bookId !in downloadedBookIds && !readOnly)
+                    add(LibraryShortcut(cloudText(R.string.cl_lib_verify_upload_801ce), Icons.Default.Check) { primary.verifyPrompt = row })
+                primary.reading.conflicts.filter { it.id == row.bookId }.forEach { conflict ->
+                    add(LibraryShortcut(cloudText(R.string.cl_lib_note_conflict), Icons.Default.Info) { primary.reading.reviewing = conflict })
+                }
+            }
+        }
+        onShare?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_share), Icons.Default.Share, it)) }
+        onExportAnnotations?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_annotations), Icons.Default.Share, it)) }
+    }
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(cloudText(R.string.cl_lib_more_actions)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (action in secondary) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            dismiss()
+                            action.run()
+                        }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Icon(action.icon, null)
+                        Text(action.title, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
-            onShare?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_share), Icons.Default.Share, it)) }
-            onExportAnnotations?.let { add(LibraryShortcut(cloudText(R.string.cl_lib_export_annotations), Icons.Default.Share, it)) }
-        }
-        AlertDialog(
-            onDismissRequest = { showMore = false },
-            title = { Text(cloudText(R.string.cl_lib_more_actions)) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    for (action in secondary) {
-                        Row(
-                            Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                                showMore = false
-                                action.run()
-                            }.heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Icon(action.icon, null)
-                            Text(action.title, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton({ showMore = false }) { Text(cloudText(R.string.cl_lib_done)) } },
-        )
-    }
+        },
+        confirmButton = { TextButton({ dismiss() }) { Text(cloudText(R.string.cl_lib_done)) } },
+    )
+}
+
+@Composable
+private fun SelectionShelfShortcuts(
+    shelves: List<Shelf>,
+    onShelf: (String) -> Unit,
+    onAddToShelf: () -> Unit,
+    onCreateShelf: (() -> Unit)?,
+) {
     val context = LocalContext.current
     val history = remember { context.getSharedPreferences("library_shelf_shortcuts", Context.MODE_PRIVATE) }
     val recent = remember(shelves) {
         shelves.filter { it.type == ShelfType.MANUAL && SharedLibraryEditor.canMutateShelf(it.id) }
             .sortedByDescending { history.getLong(it.id, 0L) }.take(8)
     }
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(cloudText(R.string.cl_lib_add_to_shelf), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        TextButton(onAddToShelf) { Text(cloudText(R.string.cl_lib_view_all)) }
+    }
+    if (recent.isEmpty() && onCreateShelf != null) {
+        TextButton(onCreateShelf, Modifier.padding(horizontal = 12.dp)) {
+            Icon(Icons.Default.Add, null)
+            Spacer(Modifier.width(8.dp))
+            Text(cloudText(R.string.cl_lib_new_shelf))
+        }
+    }
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(recent, key = { it.id }) { shelf ->
+            Column(Modifier.width(90.dp).clickable {
+                history.edit().putLong(shelf.id, System.currentTimeMillis()).apply()
+                onShelf(shelf.id)
+            }) {
+                val top = shelf.topBook
+                if (top != null) ThemedBookCover(top, Modifier.size(90.dp, 124.dp), null)
+                else Box(Modifier.size(90.dp, 124.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Folder, null)
+                }
+                Text(shelf.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionDrawer(
+    selected: List<RecentFileItem>,
+    shelves: List<Shelf>,
+    onShelf: (String) -> Unit,
+    onAddToShelf: () -> Unit,
+    onCreateShelf: (() -> Unit)?,
+    actions: List<LibraryShortcut>,
+    reduceMotion: Boolean,
+    deletion: @Composable (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
     val screen = LocalConfiguration.current.screenHeightDp.dp
     val peek = screen * .30f
     val motion = remember(selected.map { it.bookId }) { SelectionDrawerMotion() }
@@ -296,69 +369,69 @@ internal fun LibrarySelectionSheet(
                     androidx.compose.foundation.shape.CircleShape))
             }
             Column(Modifier.verticalScroll(scroll, enabled = expanded && scroll.maxValue > 0)) {
-                Column(Modifier.heightIn(min = (peek - 40.dp).coerceAtLeast(0.dp))) {
-                    LazyRow(
-                        Modifier.fillMaxWidth().testTag("LibraryShortcuts"),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                    ) {
-                        items(actions, key = { it.title }) { shortcut ->
-                            Column(
-                                Modifier.width(116.dp).clickable(role = Role.Button, onClick = shortcut.run)
-                                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(shortcut.icon, null)
-                                Text(shortcut.title, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(cloudText(R.string.cl_lib_add_to_shelf), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onAddToShelf) { Text(cloudText(R.string.cl_lib_view_all)) }
-                    }
-                    if (recent.isEmpty() && onCreateShelf != null) {
-                        TextButton(onCreateShelf, Modifier.padding(horizontal = 12.dp)) {
-                            Icon(Icons.Default.Add, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(cloudText(R.string.cl_lib_new_shelf))
-                        }
-                    }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(recent, key = { it.id }) { shelf ->
-                            Column(Modifier.width(90.dp).clickable {
-                                history.edit().putLong(shelf.id, System.currentTimeMillis()).apply()
-                                onShelf(shelf.id)
-                            }) {
-                                val top = shelf.topBook
-                                if (top != null) ThemedBookCover(top, Modifier.size(90.dp, 124.dp), null)
-                                else Box(Modifier.size(90.dp, 124.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Folder, null)
-                                }
-                                Text(shelf.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+                SelectionShortcuts(actions, peek) {
+                    SelectionShelfShortcuts(shelves, onShelf, onAddToShelf, onCreateShelf)
                 }
-                if (!inShelf && mixedAccess) {
-                    if (expanded) Text(cloudText(R.string.cl_lib_select_only_cloud_books_to_remove_downloads_and),
-                        modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
-                } else if (!inShelf && personalOnly && demo == null) {
-                    if (expanded) Text(cloudText(R.string.cl_lib_permanent_cloud_deletion_requires_cloud_librarian_you_can),
-                        modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
-                } else Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
-                    HorizontalDivider(Modifier.padding(16.dp))
-                    TextButton(
-                        if (readOnly && !inShelf) ({ primary?.hidePrompt = selected }) else onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Icon(Icons.Default.Delete, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (inShelf) cloudText(R.string.cl_lib_remove_from_shelf) else if (readOnly) cloudText(R.string.cl_lib_remove_download_and_hide_9cf13) else cloudText(R.string.cl_lib_permanently_delete_2eea1))
-                    }
+                deletion(expanded)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionDeletion(
+    selected: List<RecentFileItem>,
+    inShelf: Boolean,
+    onDelete: () -> Unit,
+    expanded: Boolean,
+    readOnly: Boolean,
+    mixedAccess: Boolean,
+    personalOnly: Boolean,
+) {
+    val primary = LocalSftp.current?.client
+    val demo = LocalCloudLibraryDemo.current?.takeIf { it.enabled }
+    if (!inShelf && mixedAccess) {
+        if (expanded) Text(cloudText(R.string.cl_lib_select_only_cloud_books_to_remove_downloads_and),
+            modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    } else if (!inShelf && personalOnly && demo == null) {
+        if (expanded) Text(cloudText(R.string.cl_lib_permanent_cloud_deletion_requires_cloud_librarian_you_can),
+            modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+    } else Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
+        HorizontalDivider(Modifier.padding(16.dp))
+        TextButton(
+            if (readOnly && !inShelf) ({ primary?.hidePrompt = selected }) else onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) {
+            Icon(Icons.Default.Delete, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (inShelf) cloudText(R.string.cl_lib_remove_from_shelf) else if (readOnly) cloudText(R.string.cl_lib_remove_download_and_hide_9cf13) else cloudText(R.string.cl_lib_permanently_delete_2eea1))
+        }
+    }
+}
+
+@Composable
+private fun SelectionShortcuts(
+    actions: List<LibraryShortcut>,
+    peek: androidx.compose.ui.unit.Dp,
+    shelfShortcuts: @Composable () -> Unit,
+) {
+    Column(Modifier.heightIn(min = (peek - 40.dp).coerceAtLeast(0.dp))) {
+        LazyRow(
+            Modifier.fillMaxWidth().testTag("LibraryShortcuts"),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            items(actions, key = { it.title }) { shortcut ->
+                Column(
+                    Modifier.width(116.dp).clickable(role = Role.Button, onClick = shortcut.run)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(shortcut.icon, null)
+                    Text(shortcut.title, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
+        shelfShortcuts()
     }
 }
 
