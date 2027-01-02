@@ -28,7 +28,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -177,28 +176,19 @@ fun SharedHighlightPaletteSlotDialog(
     modifier: Modifier = Modifier,
     maxDialogHeight: Dp = 600.dp
 ) {
-    // `original` is captured once: it is what the compare pill and Reset measure against, so
+    // `original` is captured once: it is what the compare pill measure against, so
     // revisiting a slot does not lose the colour the palette started with.
     val original = remember(slots) { slots }
     var draft by remember(original) { mutableStateOf(original) }
-    var selectedIndex by remember {
+    var selectedIndex by remember(original, initialSelection) {
         mutableStateOf(initialSelection.coerceIn(0, (original.size - 1).coerceAtLeast(0)))
     }
-    var hsv by remember(selectedIndex) {
+    var hsv by remember(original, selectedIndex) {
         mutableStateOf(
             draft.getOrNull(selectedIndex).orPaletteDefaultColor(defaultSlots).toSharedHsvColor()
         )
     }
 
-    val currentColor = hsv.toComposeColor()
-
-    // Live-write the edited colour back into the draft, mirroring Android's
-    // LaunchedEffect(currentColor) so the slot circle tracks the picker as it moves.
-    LaunchedEffect(currentColor, selectedIndex) {
-        draft = draft.toMutableList().also {
-            if (selectedIndex in it.indices) it[selectedIndex] = currentColor
-        }
-    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -218,123 +208,131 @@ fun SharedHighlightPaletteSlotDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier
-                        .background(Color(0xFF3E3E3E), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
-                    )
-                }
+                PaletteHeading(title)
 
                 Spacer(Modifier.height(20.dp))
 
                 SharedHsvColorPickerEditor(
                     hsv = hsv,
-                    onHsvChange = { hsv = it },
+                    onHsvChange = { next ->
+                        hsv = next
+                        draft = draft.toMutableList().also {
+                            if (selectedIndex in it.indices) it[selectedIndex] = next.toComposeColor()
+                        }
+                    },
                     oldColor = original.getOrNull(selectedIndex).orPaletteDefaultColor(defaultSlots),
                     stateKey = selectedIndex
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        draft.forEachIndexed { index, slotColor ->
-                            val isSelected = selectedIndex == index
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(slotColor)
-                                    .clickable { selectedIndex = index }
-                                    .border(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) {
-                                            Color.White
-                                        } else {
-                                            Color.Gray
-                                        },
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = readerString(
-                                            "content_desc_selected",
-                                            "Selected"
-                                        ),
-                                        tint = if (slotColor.luminance() > 0.5f) {
-                                            Color.Black
-                                        } else {
-                                            Color.White
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    PaletteSlots(draft, selectedIndex, { selectedIndex = it })
                 }
 
                 Spacer(Modifier.height(24.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = {
-                            hsv = draft.getOrNull(selectedIndex)
-                                .orPaletteDefaultColor(defaultSlots)
-                                .toSharedHsvColor()
+                PaletteActions(onDismiss, {
+                        val old = paletteResetColor(defaultSlots, selectedIndex)
+                        hsv = old.toSharedHsvColor()
+                        draft = draft.toMutableList().also {
+                            if (selectedIndex in it.indices) it[selectedIndex] = old
                         }
-                    ) {
-                        Text(
-                            readerString("action_reset", "Reset"),
-                            color = Color(0xFFFF5252)
-                        )
-                    }
-                    Row {
-                        TextButton(onClick = onDismiss) {
-                            Text(
-                                readerString("action_cancel", "Cancel"),
-                                color = Color.Gray
-                            )
+                    }, { onSave(draft) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaletteSlots(
+    draft: List<Color>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        draft.forEachIndexed { index, slotColor ->
+            val isSelected = selectedIndex == index
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(slotColor)
+                    .clickable { onSelect(index) }
+                    .border(
+                        width = if (isSelected) 3.dp else 1.dp,
+                        color = if (isSelected) {
+                            Color.White
+                        } else {
+                            Color.Gray
+                        },
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = readerString(
+                            "content_desc_selected",
+                            "Selected"
+                        ),
+                        tint = if (slotColor.luminance() > 0.5f) {
+                            Color.Black
+                        } else {
+                            Color.White
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                // Read the picker's own colour rather than trusting the draft:
-                                // the live-write effect above is scheduled, not synchronous, so a
-                                // Save tapped in the same frame as the last drag would otherwise
-                                // persist one step behind.
-                                onSave(
-                                    draft.toMutableList().also {
-                                        if (selectedIndex in it.indices) it[selectedIndex] = currentColor
-                                    }
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = Color.Black
-                            )
-                        ) {
-                            Text(
-                                readerString("action_save", "Save"),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun PaletteActions(
+    onDismiss: () -> Unit,
+    onReset: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(
+            onClick = onReset
+        ) {
+            Text(
+                readerString("action_reset", "Reset"),
+                color = Color(0xFFFF5252)
+            )
+        }
+        Row {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    readerString("action_cancel", "Cancel"),
+                    color = Color.Gray
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = Color.Black
+                )
+            ) {
+                Text(
+                    readerString("action_save", "Save"),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+internal fun paletteResetColor(defaultSlots: List<Color>, index: Int): Color =
+    defaultSlots.getOrNull(index).orPaletteDefaultColor(defaultSlots)
 
 /**
  * Reset target for [selectedIndex]: its stock colour, falling back to the palette's first stock
@@ -342,3 +340,17 @@ fun SharedHighlightPaletteSlotDialog(
  */
 private fun Color?.orPaletteDefaultColor(defaultSlots: List<Color>): Color =
     this ?: defaultSlots.firstOrNull() ?: Color.White
+@Composable
+private fun PaletteHeading(title: String) {
+    Box(
+        modifier = Modifier
+            .background(Color(0xFF3E3E3E), RoundedCornerShape(16.dp))
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White
+        )
+    }
+}
