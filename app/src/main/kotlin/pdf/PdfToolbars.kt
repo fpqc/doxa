@@ -119,28 +119,10 @@ internal fun PdfTopBar(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
-                        val isComic = effectiveFileType in COMIC_ARCHIVE_FILE_TYPES
-                        val titleText = when {
-                            isLoadingDocument -> stringResource(if (isComic) R.string.loading_comic else R.string.loading_pdf)
-                            errorMessage != null -> stringResource(if (isComic) R.string.error_loading_comic else R.string.error_loading_pdf)
-                            totalPages > 0 && pagerStatePageCount > 0 -> currentPageLabel
-                                ?: stringResource(R.string.pdf_page_compact_label, (currentPageForDisplay + 1).toString(), totalPages)
-                            totalPages > 0 && pagerStatePageCount == 0 -> stringResource(R.string.loading_page)
-                            else -> stringResource(if (isComic) R.string.comic_viewer else R.string.pdf_viewer)
-                        }
-                        Text(
-                            text = titleText,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .padding(start = 12.dp, end = 8.dp)
-                                // Reserve ~30% of the bar for the label; the
-                                // tools row takes the remaining width.
-                                .weight(0.3f)
-                                .testTag("PageNumberIndicator")
+                        PdfPageLabel(
+                            effectiveFileType, isLoadingDocument, errorMessage, totalPages,
+                            pagerStatePageCount, currentPageLabel, currentPageForDisplay,
                         )
-
                         tools()
                     }
                 }
@@ -168,6 +150,39 @@ internal fun PdfTopBar(
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.PdfPageLabel(
+    effectiveFileType: FileType,
+    isLoadingDocument: Boolean,
+    errorMessage: String?,
+    totalPages: Int,
+    pagerStatePageCount: Int,
+    currentPageLabel: String?,
+    currentPageForDisplay: Int,
+) {
+    val isComic = effectiveFileType in COMIC_ARCHIVE_FILE_TYPES
+    val titleText = when {
+        isLoadingDocument -> stringResource(if (isComic) R.string.loading_comic else R.string.loading_pdf)
+        errorMessage != null -> stringResource(if (isComic) R.string.error_loading_comic else R.string.error_loading_pdf)
+        totalPages > 0 && pagerStatePageCount > 0 -> currentPageLabel
+            ?: stringResource(R.string.pdf_page_compact_label, (currentPageForDisplay + 1).toString(), totalPages)
+        totalPages > 0 && pagerStatePageCount == 0 -> stringResource(R.string.loading_page)
+        else -> stringResource(if (isComic) R.string.comic_viewer else R.string.pdf_viewer)
+    }
+    Text(
+        text = titleText,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .padding(start = 12.dp, end = 8.dp)
+            // Reserve ~30% of the bar for the label; the
+            // tools row takes the remaining width.
+            .weight(0.3f)
+            .testTag("PageNumberIndicator")
+    )
 }
 
 @Composable
