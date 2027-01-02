@@ -535,19 +535,10 @@ internal fun PaginatedReaderScreen(
     overviewAnimationMillis: Int = 220,
     isRightToLeftPagination: Boolean = false,
     isTwoPageSpread: Boolean = false,
-    pageSpreadGutterDp: Float = EpubPageSpread.SpreadGutterDp.toFloat(),
     searchMark: EpubSearchMark?,
-    fontSizeMultiplier: Float,
-    lineHeightMultiplier: Float,
-    paragraphGapMultiplier: Float,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    horizontalMarginMultiplier: Float,
-    verticalMarginMultiplier: Float,
+    settings: io.github.fpqc.doxa.shared.FormatSettings,
+    hideImages: Boolean,
     fontFamily: FontFamily,
-    fontWeight: Int,
-    letterSpacing: Float,
-    textAlign: ReaderTextAlign,
     bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
@@ -573,10 +564,7 @@ internal fun PaginatedReaderScreen(
     userHighlights: List<UserHighlight>,
     onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
-    /**
-     * The reader-wide chapter indexes highlights are placed against, built and repaired by the reader
-     * rather than by each surface, so switching reading modes reuses one answer.
-     */
+    // Share chapter indexes across both reading modes.
     chapterHighlightIndexes: ChapterHighlightIndexes,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
@@ -590,9 +578,9 @@ internal fun PaginatedReaderScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(effectiveBg)) {
         val bodyConstraints = readout.bodyConstraints(this.constraints, LocalDensity.current)
         val requested = PageFormat(
-            fontSizeMultiplier, lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier,
-            hideImages, horizontalMarginMultiplier, verticalMarginMultiplier, fontFamily, fontWeight,
-            letterSpacing, textAlign, pageSpreadGutterDp, bookReplacementPreferences,
+            settings.fontSize, settings.lineHeight, settings.paragraphGap, settings.imageSize,
+            hideImages, settings.horizontalMargin, settings.verticalMargin, fontFamily, settings.fontWeight,
+            settings.letterSpacing, settings.textAlign, settings.spreadGapDp, bookReplacementPreferences,
             bookReplacementFileId, bookReplacementSignature,
         )
         val reflow = remember(bookId) { PageReflow(requested, bodyConstraints, isTwoPageSpread) }
@@ -612,39 +600,11 @@ internal fun PaginatedReaderScreen(
             readerPageSpace(bodyConstraints, density, format.horizontalMarginMultiplier,
                 format.verticalMarginMultiplier, format.pageSpreadGutterDp, isTwoPageSpread)
         }
-        val coroutineScope = rememberCoroutineScope()
-        val anchorLocatorForReconfig = reflow.anchor
-        // Scope the shield to the pending anchor. A cancelled worker from the
-        // previous layout must never drop the shield on its replacement.
-        if (anchorLocatorForReconfig != null) {
-            DisposableEffect(Unit) {
-                onReconfigurationRestoreActiveChanged(true)
-                onDispose { onReconfigurationRestoreActiveChanged(false) }
-            }
-            LaunchedEffect(anchorLocatorForReconfig) {
-                onReconfigurationAnchorCaptured(anchorLocatorForReconfig)
-            }
-        }
-
         val paginator = rememberPagePaginator(
             book, bookId, isDarkTheme, effectiveBg, effectiveText, isTwoPageSpread, initialChapterIndexInBook,
             textConstraints, layoutTextStyle, reflow,
         )
-        LaunchedEffect(paginator) {
-            onPaginatorReady(paginator)
-            reflow.paginator = paginator
-        }
-
-        val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
-        DisposableEffect(paginator) {
-            onDispose {
-                link.dispose()
-                if (reflow.paginator === paginator) {
-                    reflow.paginator = null
-                }
-                paginator.dispose()
-            }
-        }
+        val link = reflow.Bind(paginator, onPaginatorReady, onReconfigurationRestoreActiveChanged, onReconfigurationAnchorCaptured)
 
         PagePositionEffects(
             paginator, pagerState, isTwoPageSpread, landing, reflow, paginatedJump, link, local,
@@ -652,139 +612,160 @@ internal fun PaginatedReaderScreen(
             explicitNavigationEpoch, isExternalNavigationInProgress,
         )
 
-        if (io.github.fpqc.doxa.BuildConfig.DEBUG) {
-            RenderComparison.run(paginator, pagerState, paginatedJump,
-                if (isPageTurnAnimationEnabled && overviewAnimationMillis > 0) 400 else 0)
-        }
+        if (io.github.fpqc.doxa.BuildConfig.DEBUG) RenderComparison.run(
+            paginator, pagerState, paginatedJump, if (isPageTurnAnimationEnabled && overviewAnimationMillis > 0) 400 else 0,
+        )
+        val turning = isPageTurnAnimationEnabled && onOverviewPageSelected == null
         PaginatedReaderContent(
-            uiState = PaginatedReaderUiState(paginator), spreads = paginator.spreads,
             pagerState = pagerState,
-            isPageTurnAnimationEnabled = isPageTurnAnimationEnabled && onOverviewPageSelected == null,
-            residentTurnAnimation = isPageTurnAnimationEnabled,
-            paginatedJump = paginatedJump,
-            captureOverviewPage = captureOverviewPage,
-            readout = readout,
-            bookmarkCorner = bookmarkCorner,
-            onOverviewPageSelected = onOverviewPageSelected,
+            isPageTurnAnimationEnabled = turning,
+            residentTurnAnimation = isPageTurnAnimationEnabled, paginatedJump = paginatedJump,
+            captureOverviewPage = captureOverviewPage, readout = readout,
+            bookmarkCorner = bookmarkCorner, onOverviewPageSelected = onOverviewPageSelected,
             overviewAnimationMillis = overviewAnimationMillis,
             isRightToLeftPagination = isRightToLeftPagination,
-            isTwoPageSpread = isTwoPageSpread,
-            spreadGutterDp = format.pageSpreadGutterDp,
-            effectiveBg = effectiveBg,
-            selectedMark = searchMark,
-            playbackFragment = ttsHighlightInfo,
-            wordAtPlayback = wordAtPlayback,
-            speechChapter = speechChapter,
-            textStyle = textStyle,
-            imageSizeMultiplier = format.imageSizeMultiplier,
-            hideImages = format.hideImages,
-            horizontalPadding = horizontalPadding,
-            verticalPadding = verticalPadding,
-            onGetCachedPage = remember(paginator) { paginator::cachedPage },
-            onGetPage = { page, prefetch -> paginator.getPageContent(page, prefetch) },
-            onGetChapterIndex = { pageIndex -> paginator.findChapterIndexForPage(pageIndex) },
-            onGetChapterPath = { pageIndex -> paginator.getChapterPathForPage(pageIndex) },
-            onGetChapterInfo = { pageIndex ->
-                paginator.findChapterIndexForPage(pageIndex)?.let { chapterIndex ->
-                    val chapter = book.chaptersForPagination.getOrNull(chapterIndex)
-                    val estimatedPages = paginator.chapterPageCounts[chapterIndex]
-                    if (chapter != null) {
-                        Pair(chapter.title, estimatedPages)
-                    } else {
-                        null
-                    }
-                }
-            },
+            isTwoPageSpread = isTwoPageSpread, spreadGutterDp = format.pageSpreadGutterDp,
+            effectiveBg = effectiveBg, selectedMark = searchMark,
+            playbackFragment = ttsHighlightInfo, wordAtPlayback = wordAtPlayback,
+            speechChapter = speechChapter, textStyle = textStyle,
+            imageSizeMultiplier = format.imageSizeMultiplier, hideImages = format.hideImages,
+            horizontalPadding = horizontalPadding, verticalPadding = verticalPadding,
+            paginator = paginator,
+            chapterTitle = { book.chaptersForPagination.getOrNull(it)?.title },
             onInternalLinkNavigated = onInternalLinkNavigated,
             onLinkClick = { currentChapterPath, href, onNavComplete ->
-                link.start(
-                    readFootnote = {
-                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                            "nav_request currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} href=${href.readerLinkDiagPreview()}"
-                        )
-                        resolveReaderFootnoteHtml(book, currentChapterPath, href)
-                    },
-                    resolvePage = {
-                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                            "nav_resolve_start currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
-                                "href=${href.readerLinkDiagPreview()}"
-                        )
-                        paginator.findStablePageForHref(currentChapterPath, href)
-                    },
-                    showFootnote = { footnoteHtml ->
-                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                            "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=$footnoteHtml.length"
-                        )
-                        onFootnoteRequested(footnoteHtml)
-                    },
-                    navigate = { targetPage ->
-                        if (targetPage != null) {
-                            val targetAnchor = paginator.getLocatorForPage(targetPage)
-                            val navigationEpoch = System.currentTimeMillis()
-                            local.locator = targetAnchor
-                            local.epoch = navigationEpoch
-                            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                                "link_resolved href=$href targetPage=$targetPage anchor=$targetAnchor epoch=$navigationEpoch"
-                            )
-                            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                "nav_resolve_success href=${href.readerLinkDiagPreview()} targetPage=$targetPage " +
-                                    "targetAnchor=$targetAnchor"
-                            )
-                            paginator.onUserScrolledTo(targetPage)
-                            onNavComplete(targetPage)
-                        } else {
-                            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
-                                "link_failed href=$href currentChapterPath=$currentChapterPath"
-                            )
-                            Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
-                                "nav_resolve_failed currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
-                                    "href=${href.readerLinkDiagPreview()}"
-                            )
-                        }
-                    },
-                )
+                link.open(book, paginator, local, currentChapterPath, href, onFootnoteRequested, onNavComplete)
             },
-            onTap = onTap,
-            onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
-            onTranslate = onTranslate,
-            onSearch = onSearch,
-            onSyncToChunk = onSyncToChunk,
-            onStartTtsFromSelection = onStartTtsFromSelection,
-            onNoteRequested = onNoteRequested,
-            userHighlights = userHighlights,
-            onHighlightCreated = onHighlightCreated,
-            onHighlightRecolored = onHighlightRecolored,
-            chapterHighlightIndexes = chapterHighlightIndexes,
-            isDarkTheme = isDarkTheme,
-            activeHighlightPalette = activeHighlightPalette,
-            onOpenPaletteManager = onOpenPaletteManager,
+            onTap = onTap, onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
+            onTranslate = onTranslate, onSearch = onSearch,
+            onSyncToChunk = onSyncToChunk, onStartTtsFromSelection = onStartTtsFromSelection,
+            onNoteRequested = onNoteRequested, userHighlights = userHighlights,
+            onHighlightCreated = onHighlightCreated, onHighlightRecolored = onHighlightRecolored,
+            chapterHighlightIndexes = chapterHighlightIndexes, isDarkTheme = isDarkTheme,
+            activeHighlightPalette = activeHighlightPalette, onOpenPaletteManager = onOpenPaletteManager,
             effectiveText = effectiveText,
-            pageTextureModifier = if (isPageTurnAnimationEnabled && onOverviewPageSelected == null) Modifier else texture?.modifier ?: Modifier,
-            pageTextureBitmap = texture?.bitmap,
-            pageTextureAlpha = texture?.alpha ?: 0f
+            pageTextureModifier = if (turning) Modifier else texture?.modifier ?: Modifier,
+            pageTextureBitmap = texture?.bitmap, pageTextureAlpha = texture?.alpha ?: 0f
         )
 
-        androidx.compose.animation.AnimatedVisibility(
-            visible = link.resolving,
-            enter = androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.fadeOut()
+        LinkProgress(link)
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalSerializationApi::class, FlowPreview::class)
+@Composable
+private fun PageReflow.Bind(
+    paginator: BookPaginator, onPaginatorReady: (IPaginator) -> Unit,
+    onReconfigurationRestoreActiveChanged: (Boolean) -> Unit, onReconfigurationAnchorCaptured: (Locator) -> Unit,
+): PaginatedLinkRequest {
+    val reflow = this
+    val coroutineScope = rememberCoroutineScope()
+    val anchorLocatorForReconfig = reflow.anchor
+    // Scope the shield to the pending anchor. A cancelled worker from the
+    // previous layout must never drop the shield on its replacement.
+    if (anchorLocatorForReconfig != null) {
+        DisposableEffect(Unit) {
+            onReconfigurationRestoreActiveChanged(true)
+            onDispose { onReconfigurationRestoreActiveChanged(false) }
+        }
+        LaunchedEffect(anchorLocatorForReconfig) {
+            onReconfigurationAnchorCaptured(anchorLocatorForReconfig)
+        }
+    }
+
+    LaunchedEffect(paginator) {
+        onPaginatorReady(paginator)
+        reflow.paginator = paginator
+    }
+
+    val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
+    DisposableEffect(paginator) {
+        onDispose {
+            link.dispose()
+            if (reflow.paginator === paginator) {
+                reflow.paginator = null
+            }
+            paginator.dispose()
+        }
+    }
+    return link
+}
+
+private fun PaginatedLinkRequest.open(
+    book: EpubBook, paginator: BookPaginator, local: PageLinkAnchor, currentChapterPath: String, href: String,
+    onFootnoteRequested: (String) -> Unit, onNavComplete: (Int) -> Unit,
+) {
+    start(
+        readFootnote = {
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                "nav_request currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} href=${href.readerLinkDiagPreview()}"
+            )
+            resolveReaderFootnoteHtml(book, currentChapterPath, href)
+        },
+        resolvePage = {
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                "nav_resolve_start currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
+                    "href=${href.readerLinkDiagPreview()}"
+            )
+            paginator.findStablePageForHref(currentChapterPath, href)
+        },
+        showFootnote = { footnoteHtml ->
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=${footnoteHtml.length}"
+            )
+            onFootnoteRequested(footnoteHtml)
+        },
+        navigate = { targetPage ->
+            if (targetPage != null) {
+                val targetAnchor = paginator.getLocatorForPage(targetPage)
+                val navigationEpoch = System.currentTimeMillis()
+                local.locator = targetAnchor
+                local.epoch = navigationEpoch
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                    "link_resolved href=$href targetPage=$targetPage anchor=$targetAnchor epoch=$navigationEpoch"
+                )
+                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                    "nav_resolve_success href=${href.readerLinkDiagPreview()} targetPage=$targetPage " +
+                        "targetAnchor=$targetAnchor"
+                )
+                paginator.onUserScrolledTo(targetPage)
+                onNavComplete(targetPage)
+            } else {
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
+                    "link_failed href=$href currentChapterPath=$currentChapterPath"
+                )
+                Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
+                    "nav_resolve_failed currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
+                        "href=${href.readerLinkDiagPreview()}"
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun LinkProgress(link: PaginatedLinkRequest) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = link.resolving,
+        enter = androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.fadeOut()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f))
+                .clickable(enabled = true) { },
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.7f))
-                    .clickable(enabled = true) { },
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Navigating...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Navigating...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             }
         }
     }
