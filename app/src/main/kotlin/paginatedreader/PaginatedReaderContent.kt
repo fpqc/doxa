@@ -948,80 +948,7 @@ internal fun RenderFlexChildBlock(
 ) {
     @Composable
     fun renderTextBlock(block: TextContentBlock) {
-        val finalContent = block.pageSpanHighlights(
-            searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
-        )
-
-        // Keyed on cheap values, never on `block` itself: a `TextContentBlock` compares its whole
-        // `AnnotatedString` graph, and this composition path is where the reader spends its frames
-        // (docs/crashlytics-triage.md#131/#138).
-        val headerLevel = (block as? HeaderBlock)?.level
-        val blockTextAlign = when (block) {
-            is HeaderBlock -> block.textAlign
-            is ParagraphBlock -> block.textAlign
-            is QuoteBlock -> block.textAlign
-            is ListItemBlock -> null
-        }
-        val finalStyle = remember(textStyle, headerLevel, blockTextAlign) {
-            when {
-                headerLevel != null -> createHeaderTextStyle(
-                    baseStyle = textStyle,
-                    level = headerLevel,
-                    textAlign = blockTextAlign
-                )
-                // `copy(textAlign = textStyle.textAlign)` when the block has no alignment would be an
-                // equal-but-new instance on every pass; returning the base style is equivalent.
-                blockTextAlign != null -> textStyle.copy(textAlign = blockTextAlign)
-                else -> textStyle
-            }
-        }
-
-        // `onGloballyPositioned` reads this callback during the layout pass, so it has to see the
-        // current block/page — but handing down a freshly allocated lambda made
-        // `TextWithEmphasis`'s group "changed" on every pass (the composer's `changedInstance` on
-        // this argument was where a scroll ANR was sampled) and re-created its
-        // `onGloballyPositioned` modifier node each time. The reads go through
-        // `rememberUpdatedState` instead, so the instance handed down is stable
-        // (docs/crashlytics-triage.md#138).
-        val layoutBlock by rememberUpdatedState(block)
-        val layoutPageIndex by rememberUpdatedState(pageIndex)
-        val layoutMap by rememberUpdatedState(blockLayoutMap)
-        val registerLayout = remember(registerStableLayoutKey) {
-            { layout: TextLayoutResult, coords: LayoutCoordinates ->
-                val currentBlock = layoutBlock
-                val cfi = currentBlock.cfi
-                if (cfi != null) {
-                    val currentPageIndex = layoutPageIndex
-                    val key = if (registerStableLayoutKey) {
-                        textBlockLayoutKey(cfi, currentPageIndex, currentBlock)
-                    } else {
-                        legacyTextBlockLayoutKey(cfi, currentPageIndex)
-                    }
-                    layoutMap[key] = Triple(layout, coords, currentBlock)
-                }
-            }
-        }
-
-        TextWithEmphasis(
-            text = finalContent,
-            style = finalStyle,
-            modifier = Modifier,
-            pageIndex = pageIndex,
-            onLinkClick = onLinkClickCallback,
-            onGeneralTap = onGeneralTapCallback,
-            block = block,
-            // Only the text leaf owns offsets. Container indices can never address a nested list item.
-            userHighlights = pageHighlights.highlights,
-            highlightRanges = pageHighlights.rangesForBlock(block.blockIndex),
-            noteBadgeEndOffsets = pageHighlights.noteBadgeEndsForBlock(block.blockIndex),
-            activeSelection = activeSelection,
-            onSelectionChange = onSelectionChange,
-            onHighlightClick = onHighlightClick,
-            isDarkTheme = isDarkTheme,
-            themeBackgroundColor = themeBackgroundColor,
-            themeTextColor = themeTextColor,
-            onRegisterLayout = registerLayout
-        )
+        FlexText(textStyle, searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor, onLinkClickCallback, onGeneralTapCallback, pageHighlights, activeSelection, onSelectionChange, onHighlightClick, isDarkTheme, themeBackgroundColor, themeTextColor, blockLayoutMap, pageIndex, registerStableLayoutKey, block)
     }
 
     when (childBlock) {
@@ -1034,63 +961,7 @@ internal fun RenderFlexChildBlock(
 
         is TextContentBlock -> renderTextBlock(childBlock)
         is ImageBlock -> if (!hideImages) {
-            val style = childBlock.style
-            val colorFilter = imageColorFilterFor(
-                invert = childBlock.style.filter == "invert(100%)",
-                eInkFilter = LocalEInkImageColorFilter.current,
-            )
-
-            BoxWithConstraints(contentAlignment = imageBlockContentAlignment(style)) {
-                val scaledSize = computeImageRenderSizeDp(
-                    block = childBlock,
-                    density = density,
-                    maxWidthDp = maxWidth,
-                    imageSizeMultiplier = imageSizeMultiplier,
-                    maxHeightDp = boundedImageMaxHeightDp(
-                        boxMaxHeight = maxHeight,
-                        density = density,
-                        expectedHeightPx = childBlock.expectedHeight
-                    )
-                )
-                val imageModifier = Modifier
-                    .then(
-                        if (scaledSize != null) {
-                            Modifier.width(scaledSize.first).height(scaledSize.second)
-                        } else if (style.width != Dp.Unspecified && style.width > 0.dp) {
-                            Modifier.width(style.width)
-                        } else {
-                            Modifier.fillMaxWidth()
-                        }
-                    )
-                    .then(
-                        if (scaledSize == null && style.maxWidth != Dp.Unspecified && style.maxWidth > 0.dp) {
-                            Modifier.widthIn(max = style.maxWidth)
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .then(
-                        if (scaledSize == null) {
-                            if (childBlock.expectedHeight > 0) {
-                                Modifier.height(with(density) { (childBlock.expectedHeight * imageSizeMultiplier).toDp() })
-                            } else {
-                                Modifier.height(250.dp)
-                            }
-                        } else {
-                            Modifier
-                        }
-                    )
-
-                AsyncImage(
-                    model = Builder(LocalContext.current).data(nativeVerticalImageModelData(childBlock.path)).crossfade(true)
-                        .build(),
-                    contentDescription = childBlock.altText,
-                    modifier = imageModifier,
-                    contentScale = imageContentScale(childBlock.style),
-                    colorFilter = colorFilter,
-                    imageLoader = imageLoader
-                )
-            }
+            FlexImage(imageSizeMultiplier, density, imageLoader, childBlock)
         }
 
         is SpacerBlock -> {
@@ -1160,6 +1031,169 @@ internal fun RenderFlexChildBlock(
             )
         }
     }
+}
+
+@Composable
+private fun FlexImage(
+    imageSizeMultiplier: Float,
+    density: Density,
+    imageLoader: ImageLoader,
+    childBlock: ImageBlock,
+) {
+    val style = childBlock.style
+    val colorFilter = imageColorFilterFor(
+        invert = childBlock.style.filter == "invert(100%)",
+        eInkFilter = LocalEInkImageColorFilter.current,
+    )
+
+    BoxWithConstraints(contentAlignment = imageBlockContentAlignment(style)) {
+        val scaledSize = computeImageRenderSizeDp(
+            block = childBlock,
+            density = density,
+            maxWidthDp = maxWidth,
+            imageSizeMultiplier = imageSizeMultiplier,
+            maxHeightDp = boundedImageMaxHeightDp(
+                boxMaxHeight = maxHeight,
+                density = density,
+                expectedHeightPx = childBlock.expectedHeight
+            )
+        )
+        val imageModifier = Modifier
+            .then(
+                if (scaledSize != null) {
+                    Modifier.width(scaledSize.first).height(scaledSize.second)
+                } else if (style.width != Dp.Unspecified && style.width > 0.dp) {
+                    Modifier.width(style.width)
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+            )
+            .then(
+                if (scaledSize == null && style.maxWidth != Dp.Unspecified && style.maxWidth > 0.dp) {
+                    Modifier.widthIn(max = style.maxWidth)
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (scaledSize == null) {
+                    if (childBlock.expectedHeight > 0) {
+                        Modifier.height(with(density) { (childBlock.expectedHeight * imageSizeMultiplier).toDp() })
+                    } else {
+                        Modifier.height(250.dp)
+                    }
+                } else {
+                    Modifier
+                }
+            )
+
+        AsyncImage(
+            model = Builder(LocalContext.current).data(nativeVerticalImageModelData(childBlock.path)).crossfade(true)
+                .build(),
+            contentDescription = childBlock.altText,
+            modifier = imageModifier,
+            contentScale = imageContentScale(childBlock.style),
+            colorFilter = colorFilter,
+            imageLoader = imageLoader
+        )
+    }
+}
+
+@Composable
+private fun FlexText(
+    textStyle: TextStyle,
+    searchMark: EpubSearchMark?,
+    searchHighlightColor: Color,
+    ttsHighlightInfo: SharedPlaybackFragment?,
+    ttsHighlightColor: Color,
+    onLinkClickCallback: (String) -> Unit,
+    onGeneralTapCallback: (Offset) -> Unit,
+    pageHighlights: PaginatedPageHighlights,
+    activeSelection: PaginatedSelection?,
+    onSelectionChange: (PaginatedSelection?) -> Unit,
+    onHighlightClick: (UserHighlight, Rect) -> Unit,
+    isDarkTheme: Boolean,
+    themeBackgroundColor: Color,
+    themeTextColor: Color,
+    blockLayoutMap: MutableMap<String, Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>>,
+    pageIndex: Int,
+    registerStableLayoutKey: Boolean,
+    block: TextContentBlock,
+) {
+    val finalContent = block.pageSpanHighlights(
+        searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
+    )
+
+    // Keyed on cheap values, never on `block` itself: a `TextContentBlock` compares its whole
+    // `AnnotatedString` graph, and this composition path is where the reader spends its frames
+    // (docs/crashlytics-triage.md#131/#138).
+    val headerLevel = (block as? HeaderBlock)?.level
+    val blockTextAlign = when (block) {
+        is HeaderBlock -> block.textAlign
+        is ParagraphBlock -> block.textAlign
+        is QuoteBlock -> block.textAlign
+        is ListItemBlock -> null
+    }
+    val finalStyle = remember(textStyle, headerLevel, blockTextAlign) {
+        when {
+            headerLevel != null -> createHeaderTextStyle(
+                baseStyle = textStyle,
+                level = headerLevel,
+                textAlign = blockTextAlign
+            )
+            // `copy(textAlign = textStyle.textAlign)` when the block has no alignment would be an
+            // equal-but-new instance on every pass; returning the base style is equivalent.
+            blockTextAlign != null -> textStyle.copy(textAlign = blockTextAlign)
+            else -> textStyle
+        }
+    }
+
+    // `onGloballyPositioned` reads this callback during the layout pass, so it has to see the
+    // current block/page — but handing down a freshly allocated lambda made
+    // `TextWithEmphasis`'s group "changed" on every pass (the composer's `changedInstance` on
+    // this argument was where a scroll ANR was sampled) and re-created its
+    // `onGloballyPositioned` modifier node each time. The reads go through
+    // `rememberUpdatedState` instead, so the instance handed down is stable
+    // (docs/crashlytics-triage.md#138).
+    val layoutBlock by rememberUpdatedState(block)
+    val layoutPageIndex by rememberUpdatedState(pageIndex)
+    val layoutMap by rememberUpdatedState(blockLayoutMap)
+    val registerLayout = remember(registerStableLayoutKey) {
+        { layout: TextLayoutResult, coords: LayoutCoordinates ->
+            val currentBlock = layoutBlock
+            val cfi = currentBlock.cfi
+            if (cfi != null) {
+                val currentPageIndex = layoutPageIndex
+                val key = if (registerStableLayoutKey) {
+                    textBlockLayoutKey(cfi, currentPageIndex, currentBlock)
+                } else {
+                    legacyTextBlockLayoutKey(cfi, currentPageIndex)
+                }
+                layoutMap[key] = Triple(layout, coords, currentBlock)
+            }
+        }
+    }
+
+    TextWithEmphasis(
+        text = finalContent,
+        style = finalStyle,
+        modifier = Modifier,
+        pageIndex = pageIndex,
+        onLinkClick = onLinkClickCallback,
+        onGeneralTap = onGeneralTapCallback,
+        block = block,
+        // Only the text leaf owns offsets. Container indices can never address a nested list item.
+        userHighlights = pageHighlights.highlights,
+        highlightRanges = pageHighlights.rangesForBlock(block.blockIndex),
+        noteBadgeEndOffsets = pageHighlights.noteBadgeEndsForBlock(block.blockIndex),
+        activeSelection = activeSelection,
+        onSelectionChange = onSelectionChange,
+        onHighlightClick = onHighlightClick,
+        isDarkTheme = isDarkTheme,
+        themeBackgroundColor = themeBackgroundColor,
+        themeTextColor = themeTextColor,
+        onRegisterLayout = registerLayout
+    )
 }
 
 @Composable
