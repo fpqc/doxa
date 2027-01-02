@@ -1755,7 +1755,6 @@ private fun PdfTextBoxActions(
     inputs: PdfViewerScreenContentInputs,
     displayPageRatios: PdfDisplayRatios,
 ) {
-    var displayMode by inputs.displayMode
     var showBars by inputs.showBars
     val toolSettings = inputs.toolSettings
     val view = surfaceState.view
@@ -1764,8 +1763,6 @@ private fun PdfTextBoxActions(
     val richTextController = surfaceState.richTextController
     val textBoxes = surfaceState.textBoxes
     var selectedTextBoxId by surfaceState.selectedTextBoxId
-    val verticalReaderState = surfaceState.verticalReaderState
-    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
 
     // Page rich text is retired: boxes are the only text annotation and a tap
     // in TEXT mode creates one anchored at the tap (docs/...retirement.md).
@@ -1803,19 +1800,6 @@ private fun PdfTextBoxActions(
         pdfRichLayoutDiag("exit.path=textBoxInsertCreated id=${newBox.id}")
         richTextController?.clearSelection()
         showBars = false
-    }
-
-    val onInsertTextBox = {
-        val currentP = if (displayMode == DisplayMode.PAGINATION) currentPaginationDisplayPage() else verticalReaderState.currentPage
-
-        Timber.tag("PdfTextBoxDebug").d("Viewer: onInsertTextBox triggered. Target Page: $currentP, DisplayMode: $displayMode")
-        Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-            "event=insert_request page=$currentP displayMode=$displayMode " +
-                "textBoxEditMode=$isDrawingActive selectedTextBoxId=${selectedTextBoxId ?: "none"}"
-        )
-
-        // Retired icon path (hidden): fixed default rect, same as before.
-        insertTextBoxAtPage(currentP, 0.3f + PDF_TEXT_BOX_DEFAULT_WIDTH_REL / 2f, 0.45f + PDF_TEXT_BOX_DEFAULT_HEIGHT_REL / 2f)
     }
 
     val onTextBoxCreateAtTap = { pageIndex: Int, xRel: Float, yRel: Float ->
@@ -1867,7 +1851,6 @@ private fun PdfTextBoxActions(
         }
     }
 
-    surfaceState.onInsertTextBox = onInsertTextBox
     surfaceState.onTextBoxCreateAt = onTextBoxCreateAtTap
     surfaceState.onTextBoxMenuAction = onTextBoxMenuAction
 }
@@ -4393,7 +4376,6 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var showZoomIndicator: PdfViewerMutableValue<Boolean>
     var zoomIndicatorPercentage: Int by mutableStateOf(0)
     var toolSettings: AnnotationToolSettings by androidx.compose.runtime.mutableStateOf(AnnotationToolSettings())
-    lateinit var onInsertTextBox: () -> Unit
     /**
      * Currently retired page editor: taps in TEXT mode create a text box at
      * the tap (page index + relative 0..1 coords). Bound in content scope.

@@ -36,7 +36,6 @@ data class SharedPdfTextDockBarLabels(
     val italic: String,
     val underline: String,
     val strikethrough: String,
-    val insertTextBox: String,
     val numberedList: String,
     val bulletedList: String,
     val textAlignment: String,
@@ -52,7 +51,6 @@ data class SharedPdfTextDockBarPainters(
     val italic: Painter,
     val underline: Painter,
     val strikethrough: Painter,
-    val textBox: Painter,
     val numberedList: Painter,
     val bulletedList: Painter,
     val alignLeft: Painter,
@@ -90,17 +88,10 @@ fun SharedPdfTextDockBar(
     onItalicClick: () -> Unit,
     onUnderlineClick: () -> Unit,
     onStrikethroughClick: () -> Unit,
-    onInsertTextBox: () -> Unit,
     textColorIndicator: @Composable (Color) -> Unit,
     fontSizePopup: @Composable BoxScope.() -> Unit,
     paragraphControls: SharedPdfTextDockParagraphControls? = null,
     alignmentPopup: @Composable BoxScope.() -> Unit = {},
-    /**
-     * False hides the insert-text-box cell. Android retired the page editor:
-     * boxes are created by tapping, so the icon is hidden there. Defaults
-     * true so iOS/desktop are unaffected.
-     */
-    showInsertTextBox: Boolean = true,
     /**
      * Side-docked bars render as a compact scrollable semi-circle wheel
      * protruding from the edge instead of the horizontal bar. Derived from
@@ -111,10 +102,9 @@ fun SharedPdfTextDockBar(
     /** False while a dock move is in progress so moves never spin the wheel. */
     spinEnabled: Boolean = true,
 ) {
-    val items = remember(showInsertTextBox, paragraphControls != null) {
+    val items = remember(paragraphControls != null) {
         TextTool.entries.filter { tool ->
             when (tool) {
-                TextTool.INSERT -> showInsertTextBox
                 TextTool.NUMBER, TextTool.BULLET, TextTool.ALIGN -> paragraphControls != null
                 else -> true
             }
@@ -143,7 +133,6 @@ fun SharedPdfTextDockBar(
             TextTool.ITALIC -> SharedPdfTextDockPainterButton(isItalic, painters.italic, labels.italic, onItalicClick)
             TextTool.UNDERLINE -> SharedPdfTextDockPainterButton(isUnderline, painters.underline, labels.underline, onUnderlineClick)
             TextTool.STRIKE -> SharedPdfTextDockPainterButton(isStrikethrough, painters.strikethrough, labels.strikethrough, onStrikethroughClick)
-            TextTool.INSERT -> SharedPdfTextDockPainterButton(false, painters.textBox, labels.insertTextBox, onInsertTextBox)
             else -> if (paragraphControls != null) {
                 if (isVertical && tool == TextTool.ALIGN) alignmentPopup()
                 ParagraphTool(tool, paragraphControls, painters, labels, isVertical)
@@ -153,7 +142,7 @@ fun SharedPdfTextDockBar(
     if (isVertical) {
         // Unkeyed by edge so the spin position survives flips (e.g.
         // previewing the right edge mid-drag).
-        var wheelRotation by remember(showInsertTextBox, paragraphControls != null) {
+        var wheelRotation by remember(paragraphControls != null) {
             mutableStateOf(0f)
         }
         SharedPdfSideWheelDock(
@@ -169,7 +158,7 @@ fun SharedPdfTextDockBar(
     }
 }
 
-private enum class TextTool { FONT, SIZE, COLOR, BACKGROUND, BOLD, ITALIC, UNDERLINE, STRIKE, INSERT, NUMBER, BULLET, ALIGN }
+private enum class TextTool { FONT, SIZE, COLOR, BACKGROUND, BOLD, ITALIC, UNDERLINE, STRIKE, NUMBER, BULLET, ALIGN }
 
 @Composable
 private fun ParagraphTool(
